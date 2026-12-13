@@ -25,11 +25,7 @@ async def crear_movimiento(
     get_owned_cartera(cartera_id=data.cartera_id, current_user=current_user, db=db)
 
     isin_normalizado = data.isin.strip().upper()
-    instrumento = (
-        db.query(models.Instrumento)
-        .filter(models.Instrumento.isin == isin_normalizado)
-        .first()
-    )
+    instrumento = db.query(models.Instrumento).filter(models.Instrumento.isin == isin_normalizado).first()
     if not instrumento:
         datos = await precios.enriquecer_por_isin(isin_normalizado)
         if not datos:
@@ -85,9 +81,7 @@ async def crear_movimiento(
     return movimiento
 
 
-@router.get(
-    "/carteras/{cartera_id}/movimientos", response_model=list[schemas.MovimientoOut]
-)
+@router.get("/carteras/{cartera_id}/movimientos", response_model=list[schemas.MovimientoOut])
 def listar_movimientos(
     cartera: models.Cartera = Depends(get_owned_cartera),
     db: Session = Depends(get_db),

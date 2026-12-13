@@ -28,18 +28,14 @@ def fecha_inicio_periodo(periodo: str, hoy: date | None = None) -> date:
     Periodos soportados: 1m, 2m, 3m, 6m, 1y, 2y, 3y, ytd.
     """
     if periodo not in PERIODOS_VALIDOS:
-        raise ValueError(
-            f"Periodo inválido: {periodo!r}. Usa uno de {sorted(PERIODOS_VALIDOS)}."
-        )
+        raise ValueError(f"Periodo inválido: {periodo!r}. Usa uno de {sorted(PERIODOS_VALIDOS)}.")
 
     hoy = hoy or date.today()
 
     if periodo == "ytd":
         return date(hoy.year, 1, 1)
 
-    meses_atras = {"1m": 1, "2m": 2, "3m": 3, "6m": 6, "1y": 12, "2y": 24, "3y": 36}[
-        periodo
-    ]
+    meses_atras = {"1m": 1, "2m": 2, "3m": 3, "6m": 6, "1y": 12, "2y": 24, "3y": 36}[periodo]
     total_meses = hoy.year * 12 + (hoy.month - 1) - meses_atras
     año, mes = divmod(total_meses, 12)
     mes += 1
@@ -47,9 +43,7 @@ def fecha_inicio_periodo(periodo: str, hoy: date | None = None) -> date:
     return date(año, mes, dia)
 
 
-def calcular_posicion_fifo(
-    movimientos: list[Movimiento], lote_inicial: dict | None = None
-) -> dict:
+def calcular_posicion_fifo(movimientos: list[Movimiento], lote_inicial: dict | None = None) -> dict:
     """
     Dado una lista de movimientos ordenados por fecha ASC,
     calcula la posición actual usando el método FIFO.
@@ -126,9 +120,7 @@ def calcular_posicion_fifo(
 
             # Ingreso de la venta en EUR menos comisión
             # _precio_en_eur divide por tipo_cambio: precio_nativo / tc = EUR
-            ingreso_venta = (
-                _precio_en_eur(movimientos_ordenados) * movimientos_ordenados.cantidad
-            ) - comision
+            ingreso_venta = (_precio_en_eur(movimientos_ordenados) * movimientos_ordenados.cantidad) - comision
             plusvalia_realizada += ingreso_venta - coste_vendido
 
     # Calculamos posición actual desde lotes restantes
@@ -192,9 +184,7 @@ def calcular_plusvalia_latente(
         valor_actual es alias de valor_actual_eur para backwards-compatibility.
     """
     cantidad = posicion["cantidad_actual"]
-    coste = posicion[
-        "coste_total"
-    ]  # siempre en EUR (FIFO aplica tipo_cambio histórico)
+    coste = posicion["coste_total"]  # siempre en EUR (FIFO aplica tipo_cambio histórico)
 
     valor_actual_nativo = round(precio_actual_nativo * cantidad, 2)
     # fx_actual=1.0 para EUR → sin conversión; para USD: divide por fx
@@ -209,9 +199,7 @@ def calcular_plusvalia_latente(
         "valor_actual_nativo": valor_actual_nativo,
         "plusvalia_latente": plusvalia_latente,
         "rentabilidad_pct": rentabilidad_pct,
-        "plusvalia_total": round(
-            plusvalia_latente + posicion["plusvalia_realizada"], 2
-        ),
+        "plusvalia_total": round(plusvalia_latente + posicion["plusvalia_realizada"], 2),
     }
 
 
@@ -264,9 +252,7 @@ def calcular_rentabilidad_periodo(
         plusvalia_latente = round(valor_actual - coste_total, 2)
 
     plusvalia_total = round((plusvalia_latente or 0.0) + plusvalia_realizada, 2)
-    rentabilidad_pct = (
-        round(plusvalia_total / coste_total * 100, 2) if coste_total > 0 else 0.0
-    )
+    rentabilidad_pct = round(plusvalia_total / coste_total * 100, 2) if coste_total > 0 else 0.0
 
     return {
         "cantidad_actual": cantidad_actual,
@@ -285,17 +271,13 @@ def calcular_resumen_cartera(posiciones: list[dict]) -> dict:
     Cada posición debe tener: valor_actual, coste_total, plusvalia_latente,
     plusvalia_realizada, rentabilidad_pct.
     """
-    valor_total = sum(
-        p.get("valor_actual") or p.get("coste_total") or 0 for p in posiciones
-    )
+    valor_total = sum(p.get("valor_actual") or p.get("coste_total") or 0 for p in posiciones)
     coste_total = sum(p.get("coste_total", 0) for p in posiciones)
     plusvalia_latente = sum(p.get("plusvalia_latente") or 0 for p in posiciones)
     plusvalia_realizada = sum(p.get("plusvalia_realizada", 0) for p in posiciones)
     plusvalia_total = plusvalia_latente + plusvalia_realizada
     # Rentabilidad sobre coste total (latente + realizada)
-    rentabilidad_total_pct = (
-        round((plusvalia_total / coste_total * 100), 2) if coste_total > 0 else 0.0
-    )
+    rentabilidad_total_pct = round((plusvalia_total / coste_total * 100), 2) if coste_total > 0 else 0.0
 
     return {
         "valor_total": round(valor_total, 2),
@@ -304,9 +286,7 @@ def calcular_resumen_cartera(posiciones: list[dict]) -> dict:
         "plusvalia_realizada": round(plusvalia_realizada, 2),
         "plusvalia_total": round(plusvalia_total, 2),
         "rentabilidad_pct": rentabilidad_total_pct,
-        "num_posiciones": len(
-            [p for p in posiciones if p.get("cantidad_actual", 0) > 0]
-        ),
+        "num_posiciones": len([p for p in posiciones if p.get("cantidad_actual", 0) > 0]),
     }
 
 

@@ -68,9 +68,7 @@ def generate_reset_token() -> tuple[str, str]:
     return raw_token, hash_reset_token(raw_token)
 
 
-def create_access_token(
-    user_id: int, expires_minutes: int = ACCESS_TOKEN_EXPIRE_MINUTES
-) -> str:
+def create_access_token(user_id: int, expires_minutes: int = ACCESS_TOKEN_EXPIRE_MINUTES) -> str:
     """Issue a signed JWT carrying the user id (`sub`) and an expiry claim."""
     now = datetime.now(UTC)
     payload = {
@@ -121,15 +119,7 @@ def get_owned_cartera(
     Returns 404 — never 403 — when the cartera is missing or owned by
     someone else, so a foreign cartera's existence is never confirmed.
     """
-    cartera = (
-        db.query(models.Cartera)
-        .filter(
-            models.Cartera.id == cartera_id, models.Cartera.user_id == current_user.id
-        )
-        .first()
-    )
+    cartera = db.query(models.Cartera).filter(models.Cartera.id == cartera_id, models.Cartera.user_id == current_user.id).first()
     if cartera is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Cartera no encontrada"
-        )
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Cartera no encontrada")
     return cartera

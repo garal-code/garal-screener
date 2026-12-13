@@ -77,9 +77,7 @@ def upgrade() -> None:
     #        mode to add a column + FK constraint without a full table rebuild) ###
     with op.batch_alter_table("carteras", schema=None) as batch_op:
         batch_op.add_column(sa.Column("user_id", sa.Integer(), nullable=True))
-        batch_op.create_foreign_key(
-            "fk_carteras_user_id_users", "users", ["user_id"], ["id"]
-        )
+        batch_op.create_foreign_key("fk_carteras_user_id_users", "users", ["user_id"], ["id"])
 
     # ### 3. Backfill: create the system/admin user and assign it to every
     #        existing cartera (they predate per-user ownership) ###
@@ -127,12 +125,8 @@ def downgrade() -> None:
         batch_op.drop_constraint("fk_carteras_user_id_users", type_="foreignkey")
         batch_op.drop_column("user_id")
 
-    op.drop_index(
-        op.f("ix_password_reset_tokens_token_hash"), table_name="password_reset_tokens"
-    )
-    op.drop_index(
-        op.f("ix_password_reset_tokens_id"), table_name="password_reset_tokens"
-    )
+    op.drop_index(op.f("ix_password_reset_tokens_token_hash"), table_name="password_reset_tokens")
+    op.drop_index(op.f("ix_password_reset_tokens_id"), table_name="password_reset_tokens")
     op.drop_table("password_reset_tokens")
 
     op.drop_index(op.f("ix_users_email"), table_name="users")

@@ -146,9 +146,7 @@ class TestPlantillasImportacion:
         [{"valores_compra": [], "valores_venta": []}, {}],
         ids=["listas_vacias", "sin_listas"],
     )
-    def test_sin_valores_de_compra_ni_de_venta_retorna_422(
-        self, auth_client, overrides
-    ):
+    def test_sin_valores_de_compra_ni_de_venta_retorna_422(self, auth_client, overrides):
         config = config_t212()
         del config["valores_compra"], config["valores_venta"]
         config.update(overrides)
@@ -214,17 +212,13 @@ class TestPlantillasImportacion:
     def test_actualizar_a_nombre_existente_retorna_409_sin_cambios(self, auth_client):
         crear_plantilla(auth_client, nombre="A")
         b_id = crear_plantilla(auth_client, nombre="B").json()["id"]
-        r = auth_client.put(
-            f"{PLANTILLAS}/{b_id}", json={"nombre": "A", "config": config_t212()}
-        )
+        r = auth_client.put(f"{PLANTILLAS}/{b_id}", json={"nombre": "A", "config": config_t212()})
         assert r.status_code == 409
         assert r.json()["detail"] == "Ya existe una plantilla con ese nombre"
         assert [p["nombre"] for p in auth_client.get(PLANTILLAS).json()] == ["A", "B"]
 
     def test_actualizar_inexistente_retorna_404(self, auth_client):
-        r = auth_client.put(
-            f"{PLANTILLAS}/9999", json={"nombre": "X", "config": config_t212()}
-        )
+        r = auth_client.put(f"{PLANTILLAS}/9999", json={"nombre": "X", "config": config_t212()})
         assert r.status_code == 404
         assert r.json()["detail"] == "Plantilla no encontrada"
 
@@ -244,15 +238,11 @@ class TestPlantillasImportacion:
         assert client.get(PLANTILLAS).status_code == 401
         assert crear_plantilla(client).status_code == 401
 
-    def test_plantilla_ajena_no_es_visible_ni_modificable(
-        self, auth_client, second_auth_client
-    ):
+    def test_plantilla_ajena_no_es_visible_ni_modificable(self, auth_client, second_auth_client):
         ajena_id = crear_plantilla(second_auth_client).json()["id"]
 
         assert auth_client.get(PLANTILLAS).json() == []
-        r_put = auth_client.put(
-            f"{PLANTILLAS}/{ajena_id}", json={"nombre": "X", "config": config_t212()}
-        )
+        r_put = auth_client.put(f"{PLANTILLAS}/{ajena_id}", json={"nombre": "X", "config": config_t212()})
         assert r_put.status_code == 404
         assert auth_client.delete(f"{PLANTILLAS}/{ajena_id}").status_code == 404
 
@@ -269,10 +259,7 @@ class TestPlantillasImportacion:
 ES = "ES0000000001"
 US = "US0000000002"
 LIMITE_CONTENIDO = 2_000_000
-CABECERA = (
-    "Action,Time (UTC),ISIN,ID,No. of shares,Price / share,"
-    "Currency (Price / share),Exchange rate,Currency conversion fee"
-)
+CABECERA = "Action,Time (UTC),ISIN,ID,No. of shares,Price / share,Currency (Price / share),Exchange rate,Currency conversion fee"
 
 DATOS_ISIN = {
     ES: {
@@ -300,9 +287,7 @@ def csv_t212(*filas):
     return "\n".join([CABECERA, *filas]) + "\n"
 
 
-def fila_csv(
-    accion, fecha, isin, ref, cantidad, precio, moneda="EUR", tc="1.0", fee=""
-):
+def fila_csv(accion, fecha, isin, ref, cantidad, precio, moneda="EUR", tc="1.0", fee=""):
     return f"{accion},{fecha},{isin},{ref},{cantidad},{precio},{moneda},{tc},{fee}"
 
 
@@ -313,9 +298,7 @@ CSV_MIXTO = csv_t212(
     "Deposit,2025-01-02 10:00:00,,D1,,,,,",
     fila_csv("Market buy", "2025-04-01 10:00:00", "", "B2", "5", "10"),
     fila_csv("Market buy", "2025-04-02 10:00:00", US, "B3", "abc", "10", "USD", "1.1"),
-    fila_csv(
-        "Limit buy", "2025-05-02 10:00:00", US, "B4", "2.5", "100", "USD", "1.25", "0.1"
-    ),
+    fila_csv("Limit buy", "2025-05-02 10:00:00", US, "B4", "2.5", "100", "USD", "1.25", "0.1"),
 )
 
 
@@ -438,9 +421,7 @@ class TestInspeccionar:
         assert r.json() == {"detail": "El CSV está vacío"}
 
     def test_contenido_demasiado_grande_retorna_422(self, auth_client):
-        assert (
-            inspeccionar(auth_client, "a" * (LIMITE_CONTENIDO + 1)).status_code == 422
-        )
+        assert inspeccionar(auth_client, "a" * (LIMITE_CONTENIDO + 1)).status_code == 422
 
     def test_delimitador_no_permitido_retorna_422(self, auth_client):
         assert inspeccionar(auth_client, "a,b\n1,2\n", "x").status_code == 422
@@ -506,9 +487,7 @@ class TestPrevisualizar:
         ]
         assert_sin_escrituras(auth_client, cid)
 
-    def test_huella_es_sha256_del_json_canonico_de_las_filas(
-        self, auth_client, enriquecer
-    ):
+    def test_huella_es_sha256_del_json_canonico_de_las_filas(self, auth_client, enriquecer):
         cid, pid = escenario(auth_client)
         data = previsualizar(auth_client, cid, CSV_MIXTO, pid).json()
         canonico = json.dumps(data["filas"], sort_keys=True, separators=(",", ":"))
@@ -559,9 +538,7 @@ class TestPrevisualizar:
         assert sorted(c.args[0] for c in enriquecer.call_args_list) == [ES, US]
         assert_sin_escrituras(auth_client, cid)
 
-    def test_venta_cubierta_por_compra_anterior_del_mismo_archivo(
-        self, auth_client, enriquecer
-    ):
+    def test_venta_cubierta_por_compra_anterior_del_mismo_archivo(self, auth_client, enriquecer):
         cid, pid = escenario(auth_client)
         contenido = csv_t212(
             # file order differs from date order: the sale is the first line
@@ -572,9 +549,7 @@ class TestPrevisualizar:
         assert estados(r) == {2: "importar", 3: "importar"}
         assert r.json()["resumen"] == {"total": 2, "importar": 2, "omitir": 0}
 
-    def test_venta_anterior_a_su_compra_supera_la_posicion(
-        self, auth_client, enriquecer
-    ):
+    def test_venta_anterior_a_su_compra_supera_la_posicion(self, auth_client, enriquecer):
         cid, pid = escenario(auth_client)
         contenido = csv_t212(
             fila_csv("Market buy", "2025-03-01", US, "B1", "3", "10", "USD"),
@@ -584,9 +559,7 @@ class TestPrevisualizar:
         assert estados(r) == {2: "importar", 3: "omitir"}
         assert motivos(r)[3] == "Venta de 3 supera la posición disponible (0)"
 
-    def test_venta_mayor_que_la_posicion_no_reduce_las_siguientes(
-        self, auth_client, enriquecer
-    ):
+    def test_venta_mayor_que_la_posicion_no_reduce_las_siguientes(self, auth_client, enriquecer):
         cid, pid = escenario(auth_client)
         contenido = csv_t212(
             fila_csv("Market buy", "2025-02-01", US, "B1", "3", "10", "USD"),
@@ -606,17 +579,13 @@ class TestPrevisualizar:
             fila_csv("Market sell", "2025-03-01", US, "S1", "21.654321", "12", "USD"),
         )
         r = previsualizar(auth_client, cid, contenido, pid)
-        assert (
-            motivos(r)[3] == "Venta de 21.654321 supera la posición disponible (19.5)"
-        )
+        assert motivos(r)[3] == "Venta de 21.654321 supera la posición disponible (19.5)"
 
     def test_tolerancia_de_1e9_en_la_venta(self, auth_client, enriquecer):
         cid, pid = escenario(auth_client)
         contenido = csv_t212(
             fila_csv("Market buy", "2025-02-01", US, "B1", "0.3", "10", "USD"),
-            fila_csv(
-                "Market sell", "2025-03-01", US, "S1", "0.3000000001", "12", "USD"
-            ),
+            fila_csv("Market sell", "2025-03-01", US, "S1", "0.3000000001", "12", "USD"),
         )
         assert estados(previsualizar(auth_client, cid, contenido, pid))[3] == "importar"
 
@@ -638,9 +607,7 @@ class TestPrevisualizar:
         }
         assert r.json()["resumen"] == {"total": 4, "importar": 2, "omitir": 2}
 
-    def test_plantilla_sin_columna_referencia_no_deduplica(
-        self, auth_client, enriquecer
-    ):
+    def test_plantilla_sin_columna_referencia_no_deduplica(self, auth_client, enriquecer):
         config = config_t212()
         config["columnas"]["referencia"] = None
         cid, pid = escenario(auth_client, config)
@@ -657,9 +624,7 @@ class TestPrevisualizar:
         cid, pid = escenario(auth_client, config)
         r = previsualizar(auth_client, cid, CSV_MIXTO, pid)
         assert r.status_code == 400
-        assert r.json() == {
-            "detail": "La columna 'Precio' de la plantilla no existe en el CSV"
-        }
+        assert r.json() == {"detail": "La columna 'Precio' de la plantilla no existe en el CSV"}
         assert_sin_escrituras(auth_client, cid)
 
     def test_csv_vacio_retorna_400(self, auth_client, enriquecer):
@@ -668,9 +633,7 @@ class TestPrevisualizar:
         assert r.status_code == 400
         assert r.json() == {"detail": "El CSV está vacío"}
 
-    def test_cartera_ajena_o_inexistente_retorna_404(
-        self, auth_client, second_auth_client, enriquecer
-    ):
+    def test_cartera_ajena_o_inexistente_retorna_404(self, auth_client, second_auth_client, enriquecer):
         _, pid = escenario(auth_client)
         ajena = cartera_id(second_auth_client)
         for cid in (ajena, 9999):
@@ -680,9 +643,7 @@ class TestPrevisualizar:
         assert enriquecer.call_count == 0
         assert_sin_escrituras(second_auth_client, ajena)
 
-    def test_plantilla_ajena_o_inexistente_retorna_404(
-        self, auth_client, second_auth_client, enriquecer
-    ):
+    def test_plantilla_ajena_o_inexistente_retorna_404(self, auth_client, second_auth_client, enriquecer):
         cid = cartera_id(auth_client)
         ajena = crear_plantilla(second_auth_client).json()["id"]
         for pid in (ajena, 9999):
@@ -729,10 +690,7 @@ class TestConfirmar:
             ("compra", "2025-02-04", ES, 10.0, 11.5, 0.0, 1.0, None),
         ]  # fmt: skip
         assert all("referencia_externa" not in m for m in actuales)
-        referencias = {
-            m.referencia_externa
-            for m in db_session.query(models.Movimiento).filter_by(cartera_id=cid)
-        }
+        referencias = {m.referencia_externa for m in db_session.query(models.Movimiento).filter_by(cartera_id=cid)}
         assert referencias == {"B1", "S1", "B4"}
 
     def test_crea_los_instrumentos_nuevos(self, auth_client, enriquecer):
@@ -745,18 +703,14 @@ class TestConfirmar:
 
     def test_no_crea_instrumentos_sin_filas_importadas(self, auth_client, enriquecer):
         cid, pid = escenario(auth_client)
-        contenido = csv_t212(
-            fila_csv("Market sell", "2025-02-01", US, "S1", "1", "10", "USD")
-        )
+        contenido = csv_t212(fila_csv("Market sell", "2025-02-01", US, "S1", "1", "10", "USD"))
         huella = previsualizar(auth_client, cid, contenido, pid).json()["huella"]
         r = confirmar(auth_client, cid, contenido, pid, huella)
         assert r.status_code == 200
         assert r.json() == {"importados": 0, "omitidos": 1}
         assert_sin_escrituras(auth_client, cid)
 
-    def test_reutiliza_instrumento_existente_sin_enriquecer(
-        self, auth_client, enriquecer
-    ):
+    def test_reutiliza_instrumento_existente_sin_enriquecer(self, auth_client, enriquecer):
         cid, pid = escenario(auth_client)
         uno = csv_t212(fila_csv("Market buy", "2025-02-01", ES, "B1", "1", "10"))
         confirmar(
@@ -778,9 +732,7 @@ class TestConfirmar:
         assert len(instrumentos(auth_client)) == 1
         assert len(movimientos(auth_client, cid)) == 2
 
-    def test_segunda_importacion_marca_ya_importada_e_importa_cero(
-        self, auth_client, enriquecer
-    ):
+    def test_segunda_importacion_marca_ya_importada_e_importa_cero(self, auth_client, enriquecer):
         cid, pid, huella = self._importar_mixto(auth_client)
         confirmar(auth_client, cid, CSV_MIXTO, pid, huella)
         antes = movimientos(auth_client, cid)
@@ -801,23 +753,17 @@ class TestConfirmar:
         assert r.json() == {"importados": 0, "omitidos": 6}
         assert movimientos(auth_client, cid) == antes
 
-    def test_ids_de_otra_cartera_no_cuentan_como_importados(
-        self, auth_client, enriquecer
-    ):
+    def test_ids_de_otra_cartera_no_cuentan_como_importados(self, auth_client, enriquecer):
         cid, pid, huella = self._importar_mixto(auth_client)
         confirmar(auth_client, cid, CSV_MIXTO, pid, huella)
-        otra = auth_client.post(f"{BASE}/carteras", json={"nombre": "Otra"}).json()[
-            "id"
-        ]
+        otra = auth_client.post(f"{BASE}/carteras", json={"nombre": "Otra"}).json()["id"]
 
         p = previsualizar(auth_client, otra, CSV_MIXTO, pid)
         assert p.json()["resumen"] == {"total": 6, "importar": 3, "omitir": 3}
 
     def test_venta_contra_posicion_existente(self, auth_client, enriquecer):
         cid, pid = escenario(auth_client)
-        compra = csv_t212(
-            fila_csv("Market buy", "2025-02-01", US, "B1", "3", "10", "USD")
-        )
+        compra = csv_t212(fila_csv("Market buy", "2025-02-01", US, "B1", "3", "10", "USD"))
         confirmar(
             auth_client,
             cid,
@@ -839,9 +785,7 @@ class TestConfirmar:
 
     def test_plantilla_solo_de_ventas(self, auth_client, enriquecer):
         cid, pid = escenario(auth_client)
-        compra = csv_t212(
-            fila_csv("Market buy", "2025-02-01", US, "B1", "3", "10", "USD")
-        )
+        compra = csv_t212(fila_csv("Market buy", "2025-02-01", US, "B1", "3", "10", "USD"))
         confirmar(
             auth_client,
             cid,
@@ -849,9 +793,7 @@ class TestConfirmar:
             pid,
             previsualizar(auth_client, cid, compra, pid).json()["huella"],
         )
-        solo_ventas = crear_plantilla(
-            auth_client, nombre="Solo ventas", config=config_t212(valores_compra=[])
-        ).json()["id"]
+        solo_ventas = crear_plantilla(auth_client, nombre="Solo ventas", config=config_t212(valores_compra=[])).json()["id"]
 
         csv = csv_t212(
             fila_csv("Market buy", "2025-03-01", US, "B2", "1", "11", "USD"),
@@ -878,9 +820,7 @@ class TestConfirmar:
             assert r.json() == {"detail": detalle}
             assert_sin_escrituras(auth_client, cid)
 
-    def test_huella_obsoleta_tras_otra_importacion_retorna_409(
-        self, auth_client, enriquecer
-    ):
+    def test_huella_obsoleta_tras_otra_importacion_retorna_409(self, auth_client, enriquecer):
         cid, pid, huella = self._importar_mixto(auth_client)
         assert confirmar(auth_client, cid, CSV_MIXTO, pid, huella).status_code == 200
         antes = movimientos(auth_client, cid)
@@ -889,24 +829,16 @@ class TestConfirmar:
         assert r.status_code == 409
         assert movimientos(auth_client, cid) == antes
 
-    def test_una_sola_transaccion_y_sin_escrituras_parciales(
-        self, auth_client, enriquecer
-    ):
+    def test_una_sola_transaccion_y_sin_escrituras_parciales(self, auth_client, enriquecer):
         cid, pid, huella = self._importar_mixto(auth_client)
 
-        with patch.object(
-            Session, "commit", autospec=True, side_effect=RuntimeError("boom")
-        ):
+        with patch.object(Session, "commit", autospec=True, side_effect=RuntimeError("boom")):
             with pytest.raises(RuntimeError, match="boom"):
                 confirmar(auth_client, cid, CSV_MIXTO, pid, huella)
         assert_sin_escrituras(auth_client, cid)
 
-        with patch.object(
-            Session, "commit", autospec=True, side_effect=Session.commit
-        ) as commit:
-            assert (
-                confirmar(auth_client, cid, CSV_MIXTO, pid, huella).status_code == 200
-            )
+        with patch.object(Session, "commit", autospec=True, side_effect=Session.commit) as commit:
+            assert confirmar(auth_client, cid, CSV_MIXTO, pid, huella).status_code == 200
         assert commit.call_count == 1
 
     def test_errores_de_lectura_retornan_400(self, auth_client, enriquecer):
@@ -915,14 +847,10 @@ class TestConfirmar:
         cid, pid = escenario(auth_client, config)
         r = confirmar(auth_client, cid, CSV_MIXTO, pid, "x")
         assert r.status_code == 400
-        assert r.json() == {
-            "detail": "La columna 'Isin' de la plantilla no existe en el CSV"
-        }
+        assert r.json() == {"detail": "La columna 'Isin' de la plantilla no existe en el CSV"}
         assert_sin_escrituras(auth_client, cid)
 
-    def test_cartera_ajena_o_inexistente_retorna_404(
-        self, auth_client, second_auth_client, enriquecer
-    ):
+    def test_cartera_ajena_o_inexistente_retorna_404(self, auth_client, second_auth_client, enriquecer):
         _, pid = escenario(auth_client)
         ajena = cartera_id(second_auth_client)
         for cid in (ajena, 9999):
@@ -931,9 +859,7 @@ class TestConfirmar:
             assert r.json() == {"detail": "Cartera no encontrada"}
         assert_sin_escrituras(second_auth_client, ajena)
 
-    def test_plantilla_ajena_o_inexistente_retorna_404(
-        self, auth_client, second_auth_client, enriquecer
-    ):
+    def test_plantilla_ajena_o_inexistente_retorna_404(self, auth_client, second_auth_client, enriquecer):
         cid = cartera_id(auth_client)
         ajena = crear_plantilla(second_auth_client).json()["id"]
         for pid in (ajena, 9999):
@@ -968,9 +894,7 @@ class TestMovimientoManualConImportaciones:
             "cantidad": 1,
             "precio": 10,
         }
-        with patch.multiple(
-            "app.routers.movimientos.precios", enriquecer_por_isin=mock
-        ):
+        with patch.multiple("app.routers.movimientos.precios", enriquecer_por_isin=mock):
             primero = auth_client.post(f"{BASE}/movimientos", json=body)
             segundo = auth_client.post(f"{BASE}/movimientos", json=body)
 
@@ -985,9 +909,7 @@ class TestMovimientoManualConImportaciones:
 
 
 class TestVentaConRuidoDeComaFlotante:
-    def test_venta_dentro_de_la_tolerancia_no_rompe_el_resumen(
-        self, auth_client, enriquecer
-    ):
+    def test_venta_dentro_de_la_tolerancia_no_rompe_el_resumen(self, auth_client, enriquecer):
         # 0.3 - 0.1 leaves 0.19999999999999998 in the FIFO lot: the 0.2 sale is
         # accepted by the tolerance and must be stored so FIFO can cover it
         contenido = csv_t212(
@@ -1009,10 +931,7 @@ class TestVentaConRuidoDeComaFlotante:
 class TestArchivosIlegibles:
     """S4, D7: a file the CSV reader rejects is a 400 with a reason, never a 500."""
 
-    MENSAJE = (
-        "El CSV no se puede leer: tiene un campo demasiado largo "
-        "o una comilla sin cerrar"
-    )
+    MENSAJE = "El CSV no se puede leer: tiene un campo demasiado largo o una comilla sin cerrar"
 
     @pytest.mark.parametrize(
         "contenido",
@@ -1021,10 +940,7 @@ class TestArchivosIlegibles:
             # An unclosed quote swallows the rest of the file into one field
             csv_t212(
                 'Market buy,2025-01-01,ES0000000001,"Q,1,1,EUR,1.0,',
-                *[
-                    fila_csv("Market buy", "2025-01-01", ES, f"Q{i}", "1", "1")
-                    for i in range(3000)
-                ],
+                *[fila_csv("Market buy", "2025-01-01", ES, f"Q{i}", "1", "1") for i in range(3000)],
             ),
         ],
         ids=["campo_enorme", "comilla_sin_cerrar"],
@@ -1043,9 +959,7 @@ class TestArchivosIlegibles:
 class TestConfirmarAtomico:
     """D6: a write conflict in the middle of the confirm rolls everything back."""
 
-    def test_conflicto_de_referencia_revierte_todo(
-        self, auth_client, enriquecer, db_session
-    ):
+    def test_conflicto_de_referencia_revierte_todo(self, auth_client, enriquecer, db_session):
         cid, pid = escenario(auth_client)
         inst = models.Instrumento(isin=ES, nombre="Alpha")
         db_session.add(inst)
@@ -1078,10 +992,7 @@ class TestConfirmarAtomico:
             r = confirmar(auth_client, cid, contenido, pid, huella)
 
         assert r.status_code == 409
-        assert r.json()["detail"] == (
-            "La previsualización ya no coincide con los datos actuales. "
-            "Vuelve a previsualizar."
-        )
+        assert r.json()["detail"] == ("La previsualización ya no coincide con los datos actuales. Vuelve a previsualizar.")
         assert len(movimientos(auth_client, cid)) == 1
         assert [i["isin"] for i in instrumentos(auth_client)] == [ES]
 
@@ -1096,9 +1007,7 @@ class TestOrdenPorHoraDentroDelDia:
             fila_csv("Market buy", "2025-03-10 09:00:00", ES, "B1", "10", "11"),
         )
 
-    def test_la_venta_la_cubre_la_compra_anterior_en_hora(
-        self, auth_client, enriquecer
-    ):
+    def test_la_venta_la_cubre_la_compra_anterior_en_hora(self, auth_client, enriquecer):
         cid, pid = escenario(auth_client)
         r = previsualizar(auth_client, cid, self._venta_antes_de_su_compra(), pid)
 
@@ -1112,9 +1021,7 @@ class TestOrdenPorHoraDentroDelDia:
             (3, "2025-03-10"),
         ]
 
-    def test_la_venta_antes_de_la_compra_en_hora_se_omite(
-        self, auth_client, enriquecer
-    ):
+    def test_la_venta_antes_de_la_compra_en_hora_se_omite(self, auth_client, enriquecer):
         cid, pid = escenario(auth_client)
         contenido = csv_t212(
             fila_csv("Market buy", "2025-03-10 10:00:00", ES, "B1", "10", "11"),
@@ -1124,9 +1031,7 @@ class TestOrdenPorHoraDentroDelDia:
         assert estados(r) == {2: "importar", 3: "omitir"}
         assert motivos(r)[3] == "Venta de 4 supera la posición disponible (0)"
 
-    def test_confirmar_inserta_en_orden_de_hora_y_el_resumen_cuadra(
-        self, auth_client, enriquecer
-    ):
+    def test_confirmar_inserta_en_orden_de_hora_y_el_resumen_cuadra(self, auth_client, enriquecer):
         contenido = self._venta_antes_de_su_compra()
         cid, pid = escenario(auth_client)
         preview = previsualizar(auth_client, cid, contenido, pid)
@@ -1148,9 +1053,7 @@ class TestOrdenPorHoraDentroDelDia:
         assert resumen.json()["num_posiciones"] == 1
         assert resumen.json()["posiciones"][0]["cantidad_actual"] == pytest.approx(6.0)
 
-    def test_confirmar_la_posicion_cerrada_no_rompe_el_resumen(
-        self, auth_client, enriquecer
-    ):
+    def test_confirmar_la_posicion_cerrada_no_rompe_el_resumen(self, auth_client, enriquecer):
         contenido = csv_t212(
             fila_csv("Market sell", "2025-03-10 10:00:00", ES, "S1", "10", "12"),
             fila_csv("Market buy", "2025-03-10 09:00:00", ES, "B1", "10", "11"),
@@ -1164,9 +1067,7 @@ class TestOrdenPorHoraDentroDelDia:
         assert resumen.status_code == 200
         assert resumen.json()["num_posiciones"] == 0
 
-    def test_formato_fecha_explicito_con_hora_ordena_por_hora(
-        self, auth_client, enriquecer
-    ):
+    def test_formato_fecha_explicito_con_hora_ordena_por_hora(self, auth_client, enriquecer):
         config = config_t212(formato_fecha="%d/%m/%Y %H:%M")
         cid, pid = escenario(auth_client, config)
         contenido = csv_t212(
@@ -1191,9 +1092,7 @@ class TestOrdenPorHoraDentroDelDia:
         r = previsualizar(auth_client, cid, contenido, pid)
         assert estados(r) == {2: "importar", 3: "importar"}
 
-    def test_filas_sin_hora_van_despues_de_las_que_la_tienen(
-        self, auth_client, enriquecer
-    ):
+    def test_filas_sin_hora_van_despues_de_las_que_la_tienen(self, auth_client, enriquecer):
         cid, pid = escenario(auth_client)
         contenido = csv_t212(
             # the buy has no time, so it is processed after the timed sale
@@ -1213,9 +1112,7 @@ class TestOrdenPorHoraDentroDelDia:
         r = previsualizar(auth_client, cid, contenido, pid)
         assert estados(r) == {2: "omitir", 3: "importar"}
 
-    def test_sin_hora_las_filas_del_mismo_dia_mantienen_el_orden_de_linea(
-        self, auth_client, enriquecer
-    ):
+    def test_sin_hora_las_filas_del_mismo_dia_mantienen_el_orden_de_linea(self, auth_client, enriquecer):
         cid, pid = escenario(auth_client)
         contenido = csv_t212(
             fila_csv("Market sell", "2025-03-10", ES, "S1", "4", "12"),
@@ -1225,9 +1122,7 @@ class TestOrdenPorHoraDentroDelDia:
         assert estados(r) == {2: "omitir", 3: "importar"}
         assert motivos(r)[2] == "Venta de 4 supera la posición disponible (0)"
 
-    def test_las_filas_importadas_van_despues_de_los_movimientos_del_dia(
-        self, auth_client, enriquecer
-    ):
+    def test_las_filas_importadas_van_despues_de_los_movimientos_del_dia(self, auth_client, enriquecer):
         cid, pid = escenario(auth_client)
         compra = csv_t212(fila_csv("Market buy", "2025-03-10", ES, "B1", "10", "11"))
         confirmar(
@@ -1239,9 +1134,7 @@ class TestOrdenPorHoraDentroDelDia:
         )
 
         # earlier time than any stored data, same day: still after the stored buy
-        venta = csv_t212(
-            fila_csv("Market sell", "2025-03-10 00:00:01", ES, "S1", "4", "12")
-        )
+        venta = csv_t212(fila_csv("Market sell", "2025-03-10 00:00:01", ES, "S1", "4", "12"))
         p = previsualizar(auth_client, cid, venta, pid)
         assert estados(p) == {2: "importar"}
         confirmar(auth_client, cid, venta, pid, p.json()["huella"])
@@ -1253,9 +1146,7 @@ class TestOrdenPorHoraDentroDelDia:
         assert resumen.status_code == 200
         assert resumen.json()["posiciones"][0]["cantidad_actual"] == pytest.approx(6.0)
 
-    def test_duplicados_se_deciden_por_linea_aunque_la_hora_sea_anterior(
-        self, auth_client, enriquecer
-    ):
+    def test_duplicados_se_deciden_por_linea_aunque_la_hora_sea_anterior(self, auth_client, enriquecer):
         cid, pid = escenario(auth_client)
         contenido = csv_t212(
             fila_csv("Market buy", "2025-03-10 10:00:00", ES, "B1", "1", "10"),
@@ -1267,9 +1158,7 @@ class TestOrdenPorHoraDentroDelDia:
         assert confirm.json() == {"importados": 1, "omitidos": 1}
         assert [m["cantidad"] for m in movimientos(auth_client, cid)] == [1.0]
 
-    def test_la_huella_no_cambia_con_la_hora_ni_el_orden_de_proceso(
-        self, auth_client, enriquecer
-    ):
+    def test_la_huella_no_cambia_con_la_hora_ni_el_orden_de_proceso(self, auth_client, enriquecer):
         cid, pid = escenario(auth_client)
         r = previsualizar(auth_client, cid, self._venta_antes_de_su_compra(), pid)
         canonico = json.dumps(r.json()["filas"], sort_keys=True, separators=(",", ":"))

@@ -61,9 +61,7 @@ class TestCarteras:
         assert len(r.json()) == 3  # default cartera + A + B
 
     def test_eliminar_cartera(self, auth_client):
-        cartera_id = auth_client.post(f"{BASE}/carteras", json={"nombre": "X"}).json()[
-            "id"
-        ]
+        cartera_id = auth_client.post(f"{BASE}/carteras", json={"nombre": "X"}).json()["id"]
         r = auth_client.delete(f"{BASE}/carteras/{cartera_id}")
         assert r.status_code == 200
         assert r.json()["ok"] is True
@@ -332,9 +330,7 @@ class TestMovimientos:
 
 class TestResumenCartera:
     def _setup_cartera_con_compra(self, client):
-        cartera_id = client.post(f"{BASE}/carteras", json={"nombre": "Test"}).json()[
-            "id"
-        ]
+        cartera_id = client.post(f"{BASE}/carteras", json={"nombre": "Test"}).json()["id"]
         with mock_precios():
             client.post(
                 f"{BASE}/movimientos",
@@ -366,9 +362,7 @@ class TestResumenCartera:
 
     def test_resumen_posicion_cerrada_no_pierde_plusvalia(self, auth_client):
         """P/L realizada de posiciones cerradas debe aparecer en el resumen."""
-        cartera_id = auth_client.post(
-            f"{BASE}/carteras", json={"nombre": "Test"}
-        ).json()["id"]
+        cartera_id = auth_client.post(f"{BASE}/carteras", json={"nombre": "Test"}).json()["id"]
         with mock_precios():
             # Compra y venta total → posición cerrada
             auth_client.post(
@@ -407,9 +401,7 @@ class TestResumenCartera:
 
 class TestRentabilidadPeriodo:
     def _setup_cartera_con_compra(self, client, fecha="2024-01-15", cantidad=10):
-        cartera_id = client.post(f"{BASE}/carteras", json={"nombre": "Test"}).json()[
-            "id"
-        ]
+        cartera_id = client.post(f"{BASE}/carteras", json={"nombre": "Test"}).json()["id"]
         with mock_precios():
             client.post(
                 f"{BASE}/movimientos",
@@ -428,9 +420,7 @@ class TestRentabilidadPeriodo:
         cartera_id = self._setup_cartera_con_compra(auth_client)
         # FX actual explícito 1.0 para mantener las cifras en EUR del ejemplo
         with mock_precios(fx_rates={"USD": 1.0}, precios_historicos={"AAPL": 100.0}):
-            r = auth_client.get(
-                f"{BASE}/carteras/{cartera_id}/rentabilidad", params={"periodo": "1y"}
-            )
+            r = auth_client.get(f"{BASE}/carteras/{cartera_id}/rentabilidad", params={"periodo": "1y"})
         assert r.status_code == 200
         data = r.json()
         assert data["periodo"] == "1y"
@@ -447,9 +437,7 @@ class TestRentabilidadPeriodo:
         # nunca se valora 1 USD = 1 EUR.
         cartera_id = self._setup_cartera_con_compra(auth_client)
         with mock_precios(fx_rates={}, precios_historicos={"AAPL": 100.0}):
-            r = auth_client.get(
-                f"{BASE}/carteras/{cartera_id}/rentabilidad", params={"periodo": "1y"}
-            )
+            r = auth_client.get(f"{BASE}/carteras/{cartera_id}/rentabilidad", params={"periodo": "1y"})
         assert r.status_code == 200
         data = r.json()
         assert len(data["posiciones"]) == 1
@@ -461,20 +449,14 @@ class TestRentabilidadPeriodo:
         assert data["rentabilidad_pct"] == pytest.approx(0.0)
 
     def test_rentabilidad_periodo_invalido(self, auth_client):
-        cartera_id = auth_client.post(
-            f"{BASE}/carteras", json={"nombre": "Test"}
-        ).json()["id"]
-        r = auth_client.get(
-            f"{BASE}/carteras/{cartera_id}/rentabilidad", params={"periodo": "5m"}
-        )
+        cartera_id = auth_client.post(f"{BASE}/carteras", json={"nombre": "Test"}).json()["id"]
+        r = auth_client.get(f"{BASE}/carteras/{cartera_id}/rentabilidad", params={"periodo": "5m"})
         assert r.status_code == 400
 
     def test_rentabilidad_sin_precio_historico_va_a_tickers_sin_dato(self, auth_client):
         cartera_id = self._setup_cartera_con_compra(auth_client)
         with mock_precios(precios_historicos={}):
-            r = auth_client.get(
-                f"{BASE}/carteras/{cartera_id}/rentabilidad", params={"periodo": "1y"}
-            )
+            r = auth_client.get(f"{BASE}/carteras/{cartera_id}/rentabilidad", params={"periodo": "1y"})
         assert r.status_code == 200
         data = r.json()
         assert data["posiciones"] == []
@@ -482,9 +464,7 @@ class TestRentabilidadPeriodo:
 
     def test_rentabilidad_cartera_inexistente(self, auth_client):
         with mock_precios():
-            r = auth_client.get(
-                f"{BASE}/carteras/9999/rentabilidad", params={"periodo": "1y"}
-            )
+            r = auth_client.get(f"{BASE}/carteras/9999/rentabilidad", params={"periodo": "1y"})
         assert r.status_code == 404
 
 
@@ -498,14 +478,10 @@ ULTIMO_MES = date(2026, 9, 1)
 def _meses_hasta(ultimo: date, n: int) -> list[date]:
     """Los `n` primeros de mes consecutivos que terminan en `ultimo`."""
     indice = ultimo.year * 12 + ultimo.month - 1
-    return [
-        date((indice - k) // 12, (indice - k) % 12 + 1, 1) for k in range(n - 1, -1, -1)
-    ]
+    return [date((indice - k) // 12, (indice - k) % 12 + 1, 1) for k in range(n - 1, -1, -1)]
 
 
-def _serie_mensual(
-    n: int, semilla: int, ultimo: date = ULTIMO_MES
-) -> list[tuple[date, float]]:
+def _serie_mensual(n: int, semilla: int, ultimo: date = ULTIMO_MES) -> list[tuple[date, float]]:
     """Serie de `n` cierres mensuales deterministas (paseo aleatorio con semilla)."""
     rng = np.random.default_rng(semilla)
     rentabilidades = rng.normal(0.01, 0.05, n - 1)
@@ -528,9 +504,7 @@ class TestFronteraEficiente:
         Moneda EUR salvo la indicada en `monedas` (ticker -> moneda).
         """
         monedas = monedas or {}
-        cartera_id = client.post(f"{BASE}/carteras", json={"nombre": "Test"}).json()[
-            "id"
-        ]
+        cartera_id = client.post(f"{BASE}/carteras", json={"nombre": "Test"}).json()["id"]
         enriquecer = AsyncMock(
             side_effect=lambda isin: {
                 **MOCK_IA,
@@ -560,19 +534,11 @@ class TestFronteraEficiente:
         Un precio actual None simula un ticker sin precio. Devuelve
         (contexto, mock de obtener_precios_mensuales_batch).
         """
-        mensuales = (
-            AsyncMock(side_effect=error)
-            if error
-            else AsyncMock(return_value=series if series is not None else {})
-        )
+        mensuales = AsyncMock(side_effect=error) if error else AsyncMock(return_value=series if series is not None else {})
         contexto = patch.multiple(
             "app.routers.posiciones.precios",
             obtener_precios_batch=AsyncMock(
-                return_value={
-                    t: precio
-                    for t, (_, precio) in posiciones.items()
-                    if precio is not None
-                }
+                return_value={t: precio for t, (_, precio) in posiciones.items() if precio is not None}
             ),
             obtener_fx_batch=AsyncMock(return_value=fx_rates or {}),
             obtener_precios_mensuales_batch=mensuales,
@@ -657,29 +623,17 @@ class TestFronteraEficiente:
         assert precios_matriz.shape == (n_meses + 1, n_activos)
         assert rentabilidades.shape == (n_meses, n_activos)
         for j, ticker in enumerate(tickers):
-            np.testing.assert_allclose(
-                precios_matriz[:, j], [p for _, p in series[ticker]]
-            )
-        np.testing.assert_allclose(
-            rentabilidades, precios_matriz[1:] / precios_matriz[:-1] - 1
-        )
-        np.testing.assert_allclose(
-            data["rentabilidades_esperadas"], rentabilidades.mean(axis=0)
-        )
+            np.testing.assert_allclose(precios_matriz[:, j], [p for _, p in series[ticker]])
+        np.testing.assert_allclose(rentabilidades, precios_matriz[1:] / precios_matriz[:-1] - 1)
+        np.testing.assert_allclose(data["rentabilidades_esperadas"], rentabilidades.mean(axis=0))
 
         # Estadísticas por activo
         estadisticas = detalle["estadisticas"]
-        np.testing.assert_allclose(
-            estadisticas["varianzas"], rentabilidades.var(axis=0, ddof=1)
-        )
-        np.testing.assert_allclose(
-            estadisticas["volatilidades"], rentabilidades.std(axis=0, ddof=1)
-        )
+        np.testing.assert_allclose(estadisticas["varianzas"], rentabilidades.var(axis=0, ddof=1))
+        np.testing.assert_allclose(estadisticas["volatilidades"], rentabilidades.std(axis=0, ddof=1))
         correlaciones = np.array(estadisticas["matriz_correlaciones"])
         assert correlaciones.shape == (n_activos, n_activos)
-        np.testing.assert_allclose(
-            correlaciones, np.corrcoef(rentabilidades, rowvar=False)
-        )
+        np.testing.assert_allclose(correlaciones, np.corrcoef(rentabilidades, rowvar=False))
 
         # Cartera actual: valores EUR y serie mensual = pesos · rentabilidades
         actual = detalle["cartera_actual"]
@@ -691,9 +645,7 @@ class TestFronteraEficiente:
         pesos = np.array([data["cartera_actual"]["pesos"][t] for t in tickers])
         assert len(actual["rentabilidades"]) == n_meses
         np.testing.assert_allclose(actual["rentabilidades"], rentabilidades @ pesos)
-        assert np.mean(actual["rentabilidades"]) == pytest.approx(
-            data["cartera_actual"]["rentabilidad"]
-        )
+        assert np.mean(actual["rentabilidades"]) == pytest.approx(data["cartera_actual"]["rentabilidad"])
 
         # Cada punto expone su varianza (= volatilidad²)
         for punto in [
@@ -784,9 +736,7 @@ class TestFronteraEficiente:
         assert r.status_code == 503
         # El detalle HTTP no filtra el error interno; el log sí lo conserva
         assert "yfinance caído" not in r.json()["detail"]
-        registros = [
-            rec for rec in caplog.records if rec.name == "app.routers.posiciones"
-        ]
+        registros = [rec for rec in caplog.records if rec.name == "app.routers.posiciones"]
         assert len(registros) == 1
         assert registros[0].levelno >= logging.WARNING
         mensaje = registros[0].getMessage()
@@ -794,9 +744,7 @@ class TestFronteraEficiente:
         assert "yfinance caído" in mensaje
 
     @pytest.mark.parametrize("precio", [float("nan"), float("inf")])
-    def test_valor_actual_no_finito_se_excluye_sin_precio_actual(
-        self, auth_client, precio
-    ):
+    def test_valor_actual_no_finito_se_excluye_sin_precio_actual(self, auth_client, precio):
         posiciones = {**self.POSICIONES, "NAN": (10, precio)}
         cartera_id = self._crear_cartera(auth_client, posiciones)
         series = self._series_completas(self.POSICIONES)
@@ -820,9 +768,7 @@ class TestFronteraEficiente:
             "USA": (10, 100.0),  # precio en USD pero sin tipo de cambio actual
             "NOP": (10, None),  # USD sin precio: sigue siendo sin_precio_actual
         }
-        cartera_id = self._crear_cartera(
-            auth_client, posiciones, monedas={"USA": "USD", "NOP": "USD"}
-        )
+        cartera_id = self._crear_cartera(auth_client, posiciones, monedas={"USA": "USD", "NOP": "USD"})
         series = self._series_completas(self.POSICIONES)
         contexto, mensuales = self._mock_precios(posiciones, series)
         with contexto:
@@ -846,9 +792,7 @@ class TestFronteraEficiente:
 
     def test_con_tipo_cambio_la_posicion_en_usd_se_analiza(self, auth_client):
         posiciones = {**self.POSICIONES, "USA": (10, 220.0)}
-        cartera_id = self._crear_cartera(
-            auth_client, posiciones, monedas={"USA": "USD"}
-        )
+        cartera_id = self._crear_cartera(auth_client, posiciones, monedas={"USA": "USD"})
         series = self._series_completas(posiciones)
         with self._mock_precios(posiciones, series, fx_rates={"USD": 1.1})[0]:
             r = auth_client.get(f"{BASE}/carteras/{cartera_id}/markowitz")
@@ -874,13 +818,9 @@ class TestFronteraEficiente:
         assert r.status_code == 200, r.text
         espia.assert_awaited_once()
 
-    @pytest.mark.parametrize(
-        "params", [{"anios": 0}, {"anios": 21}, {"puntos": 1}, {"puntos": 101}]
-    )
+    @pytest.mark.parametrize("params", [{"anios": 0}, {"anios": 21}, {"puntos": 1}, {"puntos": 101}])
     def test_parametros_invalidos_retornan_422(self, auth_client, params):
-        cartera_id = auth_client.post(
-            f"{BASE}/carteras", json={"nombre": "Test"}
-        ).json()["id"]
+        cartera_id = auth_client.post(f"{BASE}/carteras", json={"nombre": "Test"}).json()["id"]
         r = auth_client.get(f"{BASE}/carteras/{cartera_id}/markowitz", params=params)
         assert r.status_code == 422
 
@@ -910,9 +850,7 @@ class TestFronteraEficiente:
 
 class TestInstrumentos:
     def test_patch_instrumento(self, auth_client):
-        cartera_id = auth_client.post(
-            f"{BASE}/carteras", json={"nombre": "Test"}
-        ).json()["id"]
+        cartera_id = auth_client.post(f"{BASE}/carteras", json={"nombre": "Test"}).json()["id"]
         with mock_precios():
             mov = auth_client.post(
                 f"{BASE}/movimientos",
@@ -926,8 +864,6 @@ class TestInstrumentos:
                 },
             ).json()
         instrumento_id = mov["instrumento"]["id"]
-        # /instrumentos is not cartera-scoped and stays unauthenticated per
-        # design/tasks scope — Phase 3 only covers carteras/movimientos/posiciones.
         r = auth_client.patch(
             f"{BASE}/instrumentos/{instrumento_id}",
             json={
@@ -940,14 +876,41 @@ class TestInstrumentos:
         assert data["sector"] == "Consumo Básico"
         assert data["pais"] == "Canadá"
 
-    def test_patch_instrumento_inexistente(self, client):
-        r = client.patch(f"{BASE}/instrumentos/9999", json={"sector": "X"})
+    def test_patch_instrumento_inexistente(self, auth_client):
+        r = auth_client.patch(f"{BASE}/instrumentos/9999", json={"sector": "X"})
         assert r.status_code == 404
 
+    @pytest.mark.parametrize(
+        ("method", "path", "json_body"),
+        [
+            ("get", "/instrumentos", None),
+            ("get", "/instrumentos/autodescubrir/US0378331005", None),
+            ("patch", "/instrumentos/1", {"sector": "X"}),
+            ("delete", "/instrumentos/1", None),
+        ],
+    )
+    def test_instrumentos_requiere_sesion(self, client, db_session, method, path, json_body):
+        db_session.add(models.Instrumento(id=1, isin="US0378331005", nombre="Apple"))
+        db_session.commit()
+        kwargs = {"json": json_body} if json_body is not None else {}
+        with mock_precios():
+            r = getattr(client, method)(f"{BASE}{path}", **kwargs)
+        assert r.status_code == 401
+        assert r.json() == {"detail": "Not authenticated"}
+        db_session.expire_all()
+        instrumento = db_session.get(models.Instrumento, 1)
+        assert instrumento is not None
+        assert instrumento.sector is None
+
+    def test_borrado_masivo_de_instrumentos_no_existe(self, auth_client, db_session):
+        db_session.add(models.Instrumento(id=1, isin="US0378331005", nombre="Apple"))
+        db_session.commit()
+        r = auth_client.delete(f"{BASE}/instrumentos")
+        assert r.status_code == 405
+        assert len(auth_client.get(f"{BASE}/instrumentos").json()) == 1
+
     def test_listar_instrumentos(self, auth_client):
-        cartera_id = auth_client.post(
-            f"{BASE}/carteras", json={"nombre": "Test"}
-        ).json()["id"]
+        cartera_id = auth_client.post(f"{BASE}/carteras", json={"nombre": "Test"}).json()["id"]
         with mock_precios():
             auth_client.post(
                 f"{BASE}/movimientos",
@@ -971,9 +934,7 @@ class TestInstrumentos:
 class TestBackfillFx:
     def _setup(self, client):
         """Crea cartera con un movimiento USD sin tipo_cambio."""
-        cartera_id = client.post(f"{BASE}/carteras", json={"nombre": "FX Test"}).json()[
-            "id"
-        ]
+        cartera_id = client.post(f"{BASE}/carteras", json={"nombre": "FX Test"}).json()["id"]
         with mock_precios():
             client.post(
                 f"{BASE}/movimientos",
@@ -1004,9 +965,7 @@ class TestBackfillFx:
 
     def test_backfill_no_toca_movimientos_eur(self, auth_client):
         """Movimientos de instrumentos EUR no deben modificarse."""
-        cartera_id = auth_client.post(
-            f"{BASE}/carteras", json={"nombre": "EUR Test"}
-        ).json()["id"]
+        cartera_id = auth_client.post(f"{BASE}/carteras", json={"nombre": "EUR Test"}).json()["id"]
         mock_eur = {**MOCK_IA, "moneda": "EUR", "ticker": "SAN"}
         with ExitStack() as stack:
             stack.enter_context(
@@ -1064,9 +1023,7 @@ class TestBackfillFx:
 
 class TestResumenDualCurrency:
     def _setup_usd(self, client, fx_rates=None):
-        cartera_id = client.post(
-            f"{BASE}/carteras", json={"nombre": "USD Test"}
-        ).json()["id"]
+        cartera_id = client.post(f"{BASE}/carteras", json={"nombre": "USD Test"}).json()["id"]
         with mock_precios(fx_rates=fx_rates or {}):
             client.post(
                 f"{BASE}/movimientos",
@@ -1161,17 +1118,11 @@ class TestResumenDualCurrency:
         with mock_precios(fx_rates={}):
             r = auth_client.get(f"{BASE}/carteras/{cartera_id}/analisis")
         assert r.status_code == 200
-        assert r.json()["por_moneda"] == [
-            {"nombre": "USD", "valor": pytest.approx(1363.64), "peso_pct": 100.0}
-        ]
+        assert r.json()["por_moneda"] == [{"nombre": "USD", "valor": pytest.approx(1363.64), "peso_pct": 100.0}]
 
     def test_sin_tipo_cambio_se_registra_una_vez_por_moneda(self, auth_client, caplog):
-        cartera_id = auth_client.post(
-            f"{BASE}/carteras", json={"nombre": "USD Test"}
-        ).json()["id"]
-        enriquecer = AsyncMock(
-            side_effect=lambda isin: {**MOCK_IA, "ticker": isin.removeprefix("XX")}
-        )
+        cartera_id = auth_client.post(f"{BASE}/carteras", json={"nombre": "USD Test"}).json()["id"]
+        enriquecer = AsyncMock(side_effect=lambda isin: {**MOCK_IA, "ticker": isin.removeprefix("XX")})
         with patch("app.routers.movimientos.precios.enriquecer_por_isin", enriquecer):
             for ticker in ("AAA", "BBB"):
                 auth_client.post(
@@ -1193,23 +1144,15 @@ class TestResumenDualCurrency:
         ):
             r = auth_client.get(f"{BASE}/carteras/{cartera_id}/resumen")
         assert r.status_code == 200
-        registros = [
-            rec for rec in caplog.records if rec.name == "app.routers.posiciones"
-        ]
+        registros = [rec for rec in caplog.records if rec.name == "app.routers.posiciones"]
         assert len(registros) == 1
         assert registros[0].levelno == logging.WARNING
         assert "USD" in registros[0].getMessage()
 
     @pytest.mark.parametrize("moneda", ["EUR", None])
-    def test_posicion_en_eur_o_sin_moneda_no_necesita_tipo_cambio(
-        self, auth_client, moneda
-    ):
-        cartera_id = auth_client.post(
-            f"{BASE}/carteras", json={"nombre": "EUR Test"}
-        ).json()["id"]
-        enriquecer = AsyncMock(
-            return_value={**MOCK_IA, "moneda": moneda, "ticker": "SAN"}
-        )
+    def test_posicion_en_eur_o_sin_moneda_no_necesita_tipo_cambio(self, auth_client, moneda):
+        cartera_id = auth_client.post(f"{BASE}/carteras", json={"nombre": "EUR Test"}).json()["id"]
+        enriquecer = AsyncMock(return_value={**MOCK_IA, "moneda": moneda, "ticker": "SAN"})
         with patch("app.routers.movimientos.precios.enriquecer_por_isin", enriquecer):
             auth_client.post(
                 f"{BASE}/movimientos",
@@ -1284,20 +1227,14 @@ class TestOwnershipAuthorization:
         assert [c["nombre"] for c in r.json()] == ["Mi Cartera Principal", "Mine"]
 
     def test_delete_foreign_cartera_returns_404(self, auth_client, second_auth_client):
-        foreign_id = second_auth_client.post(
-            f"{BASE}/carteras", json={"nombre": "Theirs"}
-        ).json()["id"]
+        foreign_id = second_auth_client.post(f"{BASE}/carteras", json={"nombre": "Theirs"}).json()["id"]
         r = auth_client.delete(f"{BASE}/carteras/{foreign_id}")
         assert r.status_code == 404
 
     # -- Movimientos are authorized through the parent cartera's owner -------
 
-    def test_create_movimiento_in_foreign_cartera_returns_404(
-        self, auth_client, second_auth_client
-    ):
-        foreign_id = second_auth_client.post(
-            f"{BASE}/carteras", json={"nombre": "Theirs"}
-        ).json()["id"]
+    def test_create_movimiento_in_foreign_cartera_returns_404(self, auth_client, second_auth_client):
+        foreign_id = second_auth_client.post(f"{BASE}/carteras", json={"nombre": "Theirs"}).json()["id"]
         with mock_precios():
             r = auth_client.post(
                 f"{BASE}/movimientos",
@@ -1312,21 +1249,13 @@ class TestOwnershipAuthorization:
             )
         assert r.status_code == 404
 
-    def test_list_movimientos_in_foreign_cartera_returns_404(
-        self, auth_client, second_auth_client
-    ):
-        foreign_id = second_auth_client.post(
-            f"{BASE}/carteras", json={"nombre": "Theirs"}
-        ).json()["id"]
+    def test_list_movimientos_in_foreign_cartera_returns_404(self, auth_client, second_auth_client):
+        foreign_id = second_auth_client.post(f"{BASE}/carteras", json={"nombre": "Theirs"}).json()["id"]
         r = auth_client.get(f"{BASE}/carteras/{foreign_id}/movimientos")
         assert r.status_code == 404
 
-    def test_delete_movimiento_in_foreign_cartera_returns_404(
-        self, auth_client, second_auth_client
-    ):
-        foreign_id = second_auth_client.post(
-            f"{BASE}/carteras", json={"nombre": "Theirs"}
-        ).json()["id"]
+    def test_delete_movimiento_in_foreign_cartera_returns_404(self, auth_client, second_auth_client):
+        foreign_id = second_auth_client.post(f"{BASE}/carteras", json={"nombre": "Theirs"}).json()["id"]
         with mock_precios():
             mov_id = second_auth_client.post(
                 f"{BASE}/movimientos",
@@ -1349,32 +1278,20 @@ class TestOwnershipAuthorization:
 
     # -- Posiciones endpoints are authorized through cartera ownership -------
 
-    def test_resumen_de_cartera_foreign_returns_404(
-        self, auth_client, second_auth_client
-    ):
-        foreign_id = second_auth_client.post(
-            f"{BASE}/carteras", json={"nombre": "Theirs"}
-        ).json()["id"]
+    def test_resumen_de_cartera_foreign_returns_404(self, auth_client, second_auth_client):
+        foreign_id = second_auth_client.post(f"{BASE}/carteras", json={"nombre": "Theirs"}).json()["id"]
         with mock_precios():
             r = auth_client.get(f"{BASE}/carteras/{foreign_id}/resumen")
         assert r.status_code == 404
 
-    def test_analisis_de_cartera_foreign_returns_404(
-        self, auth_client, second_auth_client
-    ):
-        foreign_id = second_auth_client.post(
-            f"{BASE}/carteras", json={"nombre": "Theirs"}
-        ).json()["id"]
+    def test_analisis_de_cartera_foreign_returns_404(self, auth_client, second_auth_client):
+        foreign_id = second_auth_client.post(f"{BASE}/carteras", json={"nombre": "Theirs"}).json()["id"]
         with mock_precios():
             r = auth_client.get(f"{BASE}/carteras/{foreign_id}/analisis")
         assert r.status_code == 404
 
-    def test_backfill_fx_de_cartera_foreign_returns_404(
-        self, auth_client, second_auth_client
-    ):
-        foreign_id = second_auth_client.post(
-            f"{BASE}/carteras", json={"nombre": "Theirs"}
-        ).json()["id"]
+    def test_backfill_fx_de_cartera_foreign_returns_404(self, auth_client, second_auth_client):
+        foreign_id = second_auth_client.post(f"{BASE}/carteras", json={"nombre": "Theirs"}).json()["id"]
         r = auth_client.post(f"{BASE}/carteras/{foreign_id}/backfill-fx")
         assert r.status_code == 404
 
@@ -1517,12 +1434,8 @@ class TestPasswordReset:
 
     def test_forgot_password_does_not_leak_existence(self, client):
         self._register(client)
-        r_known = client.post(
-            f"{AUTH_BASE}/forgot-password", json={"email": self.EMAIL}
-        )
-        r_unknown = client.post(
-            f"{AUTH_BASE}/forgot-password", json={"email": "nobody@example.com"}
-        )
+        r_known = client.post(f"{AUTH_BASE}/forgot-password", json={"email": self.EMAIL})
+        r_unknown = client.post(f"{AUTH_BASE}/forgot-password", json={"email": "nobody@example.com"})
         assert r_known.status_code == 200
         assert r_unknown.status_code == 200
         assert r_known.json() == r_unknown.json()
@@ -1565,11 +1478,7 @@ class TestPasswordReset:
 
     def test_reset_password_expired_token_rejected(self, client, db_session):
         self._register(client)
-        user = (
-            db_session.query(models.User)
-            .filter(models.User.email == self.EMAIL)
-            .first()
-        )
+        user = db_session.query(models.User).filter(models.User.email == self.EMAIL).first()
         assert user is not None
 
         raw_token, token_hash = generate_reset_token()

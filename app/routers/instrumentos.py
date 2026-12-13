@@ -2,19 +2,22 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app import models, schemas
+from app.auth.security import get_current_user
 from app.database import get_db
 from app.services import precios
 
-router = APIRouter(prefix="/instrumentos", tags=["Instrumentos"])
+router = APIRouter(
+    prefix="/instrumentos",
+    tags=["Instrumentos"],
+    dependencies=[Depends(get_current_user)],
+)
 
 
 @router.get("/autodescubrir/{isin}", response_model=schemas.InstrumentoOut)
 async def autodescubrir(isin: str, db: Session = Depends(get_db)):
     """Busca o crea un instrumento por ISIN para metadatos."""
     isin = isin.strip().upper()
-    instrumento = (
-        db.query(models.Instrumento).filter(models.Instrumento.isin == isin).first()
-    )
+    instrumento = db.query(models.Instrumento).filter(models.Instrumento.isin == isin).first()
     if instrumento:
         return instrumento
 
@@ -53,11 +56,7 @@ def actualizar_instrumento(
     db: Session = Depends(get_db),
 ):
     """Permite corregir manualmente cualquier campo del instrumento."""
-    instrumento = (
-        db.query(models.Instrumento)
-        .filter(models.Instrumento.id == instrumento_id)
-        .first()
-    )
+    instrumento = db.query(models.Instrumento).filter(models.Instrumento.id == instrumento_id).first()
     if not instrumento:
         raise HTTPException(status_code=404, detail="Instrumento no encontrado")
     for campo, valor in data.model_dump(exclude_unset=True).items():
@@ -67,20 +66,9 @@ def actualizar_instrumento(
     return instrumento
 
 
-@router.delete("")
-def eliminar_todos_instrumentos(db: Session = Depends(get_db)):
-    db.query(models.Instrumento).delete()
-    db.commit()
-    return {"ok": True}
-
-
 @router.delete("/{instrumento_id}")
 def eliminar_instrumento(instrumento_id: int, db: Session = Depends(get_db)):
-    instrumento = (
-        db.query(models.Instrumento)
-        .filter(models.Instrumento.id == instrumento_id)
-        .first()
-    )
+    instrumento = db.query(models.Instrumento).filter(models.Instrumento.id == instrumento_id).first()
     if not instrumento:
         raise HTTPException(status_code=404, detail="Instrumento no encontrado")
     db.delete(instrumento)
