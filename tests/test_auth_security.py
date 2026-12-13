@@ -58,9 +58,7 @@ class TestAccessToken:
             "iat": now - timedelta(hours=2),
             "exp": now - timedelta(hours=1),
         }
-        expired_token = jwt.encode(
-            expired_payload, JWT_SECRET_KEY, algorithm=JWT_ALGORITHM
-        )
+        expired_token = jwt.encode(expired_payload, JWT_SECRET_KEY, algorithm=JWT_ALGORITHM)
 
         with pytest.raises(HTTPException) as exc_info:
             decode_access_token(expired_token)
@@ -72,9 +70,7 @@ class TestAccessToken:
         header, payload, signature = token.split(".")
         flip_index = len(payload) // 2
         flipped_char = "A" if payload[flip_index] != "A" else "B"
-        tampered_payload = (
-            payload[:flip_index] + flipped_char + payload[flip_index + 1 :]
-        )
+        tampered_payload = payload[:flip_index] + flipped_char + payload[flip_index + 1 :]
         tampered = f"{header}.{tampered_payload}.{signature}"
 
         with pytest.raises(HTTPException) as exc_info:
@@ -83,9 +79,7 @@ class TestAccessToken:
 
     def test_decode_token_signed_with_wrong_key_raises_401(self):
         payload = {"sub": "42", "exp": datetime.now(UTC) + timedelta(minutes=5)}
-        wrong_key_token = jwt.encode(
-            payload, "a-completely-different-secret-key", algorithm=JWT_ALGORITHM
-        )
+        wrong_key_token = jwt.encode(payload, "a-completely-different-secret-key", algorithm=JWT_ALGORITHM)
 
         with pytest.raises(HTTPException) as exc_info:
             decode_access_token(wrong_key_token)
@@ -104,9 +98,7 @@ class TestAccessToken:
             "sub": "abc",
             "exp": datetime.now(UTC) + timedelta(minutes=5),
         }
-        token_with_non_numeric_sub = jwt.encode(
-            payload, JWT_SECRET_KEY, algorithm=JWT_ALGORITHM
-        )
+        token_with_non_numeric_sub = jwt.encode(payload, JWT_SECRET_KEY, algorithm=JWT_ALGORITHM)
 
         with pytest.raises(HTTPException) as exc_info:
             decode_access_token(token_with_non_numeric_sub)

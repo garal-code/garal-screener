@@ -13,15 +13,10 @@ from app.services import importacion, precios
 router = APIRouter(tags=["Importacion"])
 
 NOMBRE_DUPLICADO = "Ya existe una plantilla con ese nombre"
-HUELLA_OBSOLETA = (
-    "La previsualización ya no coincide con los datos actuales. "
-    "Vuelve a previsualizar."
-)
+HUELLA_OBSOLETA = "La previsualización ya no coincide con los datos actuales. Vuelve a previsualizar."
 
 
-def _plantilla_propia(
-    plantilla_id: int, current_user: models.User, db: Session
-) -> models.PlantillaImportacion:
+def _plantilla_propia(plantilla_id: int, current_user: models.User, db: Session) -> models.PlantillaImportacion:
     """404 — never 403 — for missing or foreign templates, like carteras."""
     plantilla = (
         db.query(models.PlantillaImportacion)
@@ -36,9 +31,7 @@ def _plantilla_propia(
     return plantilla
 
 
-def _nombre_ocupado(
-    db: Session, user_id: int, nombre: str, excepto_id: int | None = None
-) -> bool:
+def _nombre_ocupado(db: Session, user_id: int, nombre: str, excepto_id: int | None = None) -> bool:
     query = db.query(models.PlantillaImportacion).filter(
         models.PlantillaImportacion.user_id == user_id,
         models.PlantillaImportacion.nombre == nombre,
@@ -58,9 +51,7 @@ def _guardar(db: Session, plantilla: models.PlantillaImportacion) -> None:
     db.refresh(plantilla)
 
 
-@router.get(
-    "/plantillas-importacion", response_model=list[schemas.PlantillaImportacionOut]
-)
+@router.get("/plantillas-importacion", response_model=list[schemas.PlantillaImportacionOut])
 def listar_plantillas(
     current_user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -151,12 +142,7 @@ async def _planificar(
         raise HTTPException(status_code=400, detail=str(error)) from None
 
     isines = {r.isin for r in resultados if isinstance(r, importacion.FilaNormalizada)}
-    conocidos = {
-        i.isin: i.nombre
-        for i in db.query(models.Instrumento).filter(
-            models.Instrumento.isin.in_(isines)
-        )
-    }
+    conocidos = {i.isin: i.nombre for i in db.query(models.Instrumento).filter(models.Instrumento.isin.in_(isines))}
     referencias = {
         ref
         for (ref,) in db.query(models.Movimiento.referencia_externa).filter(
@@ -176,9 +162,7 @@ async def _planificar(
     ):
         existentes.setdefault(movimiento.instrumento.isin, []).append(movimiento)
 
-    return await importacion.planificar(
-        resultados, referencias, conocidos, existentes, precios.enriquecer_por_isin
-    )
+    return await importacion.planificar(resultados, referencias, conocidos, existentes, precios.enriquecer_por_isin)
 
 
 def _filas_salida(plan: importacion.Plan) -> list[schemas.FilaImportacionOut]:
@@ -229,9 +213,7 @@ async def previsualizar_importacion(
     importar = sum(1 for f in filas if f.estado == "importar")
     return schemas.PrevisualizacionImportacionOut(
         huella=_huella(filas),
-        resumen=schemas.ResumenImportacionOut(
-            total=len(filas), importar=importar, omitir=len(filas) - importar
-        ),
+        resumen=schemas.ResumenImportacionOut(total=len(filas), importar=importar, omitir=len(filas) - importar),
         filas=filas,
     )
 
@@ -255,10 +237,7 @@ async def confirmar_importacion(
     a_importar = plan.importables
     try:
         instrumentos: dict[str, models.Instrumento] = {
-            i.isin: i
-            for i in db.query(models.Instrumento).filter(
-                models.Instrumento.isin.in_({f.isin for f in a_importar})
-            )
+            i.isin: i for i in db.query(models.Instrumento).filter(models.Instrumento.isin.in_({f.isin for f in a_importar}))
         }
         for isin in sorted({f.isin for f in a_importar} - instrumentos.keys()):
             datos = plan.enriquecidos[isin]
@@ -298,6 +277,4 @@ async def confirmar_importacion(
     except Exception:
         db.rollback()
         raise
-    return schemas.ResultadoImportacionOut(
-        importados=len(a_importar), omitidos=len(plan.filas) - len(a_importar)
-    )
+    return schemas.ResultadoImportacionOut(importados=len(a_importar), omitidos=len(plan.filas) - len(a_importar))

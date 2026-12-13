@@ -68,19 +68,13 @@ def _clear_session_cookie(response: Response) -> None:
     )
 
 
-@router.post(
-    "/register", response_model=schemas.UserOut, status_code=status.HTTP_201_CREATED
-)
+@router.post("/register", response_model=schemas.UserOut, status_code=status.HTTP_201_CREATED)
 def register(data: schemas.UserCreate, db: Session = Depends(get_db)):
     """Create a new user account. Does not start a session — call `/auth/login` next."""
     normalized_email = data.email.lower()
-    existing = (
-        db.query(models.User).filter(models.User.email == normalized_email).first()
-    )
+    existing = db.query(models.User).filter(models.User.email == normalized_email).first()
     if existing is not None:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail="Email already registered"
-        )
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Email already registered")
     user = models.User(
         email=normalized_email,
         hashed_password=hash_password(data.password),
@@ -97,17 +91,13 @@ def register(data: schemas.UserCreate, db: Session = Depends(get_db)):
         db.commit()
     except IntegrityError as exc:
         db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail="Email already registered"
-        ) from exc
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Email already registered") from exc
     db.refresh(user)
     return user
 
 
 @router.post("/login", response_model=schemas.UserOut)
-def login(
-    data: schemas.LoginRequest, response: Response, db: Session = Depends(get_db)
-):
+def login(data: schemas.LoginRequest, response: Response, db: Session = Depends(get_db)):
     """Verify credentials and start a session via the `access_token` cookie."""
     normalized_email = data.email.lower()
     user = db.query(models.User).filter(models.User.email == normalized_email).first()
@@ -158,8 +148,7 @@ def forgot_password(data: schemas.ForgotPasswordRequest, db: Session = Depends(g
         db.commit()
         if IS_LOCAL_ENV:
             logger.warning(
-                "Password reset requested for user_id=%s — dev reset link: "
-                "/reset-password?token=%s",
+                "Password reset requested for user_id=%s — dev reset link: /reset-password?token=%s",
                 user.id,
                 raw_token,
             )
@@ -184,9 +173,7 @@ def reset_password(data: schemas.ResetPasswordRequest, db: Session = Depends(get
     now = datetime.now(UTC)
     result = db.execute(
         text(
-            "UPDATE password_reset_tokens "
-            "SET used_at = :now "
-            "WHERE token_hash = :hash AND used_at IS NULL AND expires_at > :now"
+            "UPDATE password_reset_tokens SET used_at = :now WHERE token_hash = :hash AND used_at IS NULL AND expires_at > :now"
         ),
         {"now": now, "hash": token_hash},
     )
@@ -194,11 +181,7 @@ def reset_password(data: schemas.ResetPasswordRequest, db: Session = Depends(get
         db.rollback()
         raise invalid_token_error
 
-    reset_token = (
-        db.query(models.PasswordResetToken)
-        .filter(models.PasswordResetToken.token_hash == token_hash)
-        .first()
-    )
+    reset_token = db.query(models.PasswordResetToken).filter(models.PasswordResetToken.token_hash == token_hash).first()
     if reset_token is None:
         # Unreachable given rowcount == 1 above; guards mypy narrowing and
         # any theoretical race between the UPDATE and this SELECT.

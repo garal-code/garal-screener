@@ -12,9 +12,7 @@ router = APIRouter(prefix="/instrumentos", tags=["Instrumentos"])
 async def autodescubrir(isin: str, db: Session = Depends(get_db)):
     """Busca o crea un instrumento por ISIN para metadatos."""
     isin = isin.strip().upper()
-    instrumento = (
-        db.query(models.Instrumento).filter(models.Instrumento.isin == isin).first()
-    )
+    instrumento = db.query(models.Instrumento).filter(models.Instrumento.isin == isin).first()
     if instrumento:
         return instrumento
 
@@ -53,11 +51,7 @@ def actualizar_instrumento(
     db: Session = Depends(get_db),
 ):
     """Permite corregir manualmente cualquier campo del instrumento."""
-    instrumento = (
-        db.query(models.Instrumento)
-        .filter(models.Instrumento.id == instrumento_id)
-        .first()
-    )
+    instrumento = db.query(models.Instrumento).filter(models.Instrumento.id == instrumento_id).first()
     if not instrumento:
         raise HTTPException(status_code=404, detail="Instrumento no encontrado")
     for campo, valor in data.model_dump(exclude_unset=True).items():
@@ -76,11 +70,7 @@ def eliminar_todos_instrumentos(db: Session = Depends(get_db)):
 
 @router.delete("/{instrumento_id}")
 def eliminar_instrumento(instrumento_id: int, db: Session = Depends(get_db)):
-    instrumento = (
-        db.query(models.Instrumento)
-        .filter(models.Instrumento.id == instrumento_id)
-        .first()
-    )
+    instrumento = db.query(models.Instrumento).filter(models.Instrumento.id == instrumento_id).first()
     if not instrumento:
         raise HTTPException(status_code=404, detail="Instrumento no encontrado")
     db.delete(instrumento)

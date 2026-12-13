@@ -132,23 +132,15 @@ def calcular_rentabilidades_mensuales(
         ordenada = sorted((f, p) for f, p in serie if np.isfinite(p) and p > 0)
         rentabilidades = {
             fecha: precio / precio_anterior - 1
-            for (fecha_anterior, precio_anterior), (fecha, precio) in zip(
-                ordenada, ordenada[1:], strict=False
-            )
+            for (fecha_anterior, precio_anterior), (fecha, precio) in zip(ordenada, ordenada[1:], strict=False)
             if _indice_mes(fecha) - _indice_mes(fecha_anterior) == 1
         }
         if rentabilidades:
             por_ticker[ticker] = rentabilidades
 
     tickers = list(por_ticker)
-    fechas = (
-        sorted(set.intersection(*(set(r) for r in por_ticker.values())))
-        if tickers
-        else []
-    )
-    matriz = np.array(
-        [[por_ticker[t][f] for t in tickers] for f in fechas], dtype=np.float64
-    ).reshape(len(fechas), len(tickers))
+    fechas = sorted(set.intersection(*(set(r) for r in por_ticker.values()))) if tickers else []
+    matriz = np.array([[por_ticker[t][f] for t in tickers] for f in fechas], dtype=np.float64).reshape(len(fechas), len(tickers))
     return RentabilidadesMensuales(tickers=tickers, fechas=fechas, matriz=matriz)
 
 
@@ -162,9 +154,7 @@ def calcular_estadisticas_activos(
     Lanza DatosInsuficientesError si hay menos de 2 activos con histórico o
     menos de `min_observaciones` meses comunes.
     """
-    return calcular_estadisticas_desde_rentabilidades(
-        calcular_rentabilidades_mensuales(precios), min_observaciones
-    )
+    return calcular_estadisticas_desde_rentabilidades(calcular_rentabilidades_mensuales(precios), min_observaciones)
 
 
 def calcular_estadisticas_desde_rentabilidades(
@@ -182,9 +172,7 @@ def calcular_estadisticas_desde_rentabilidades(
     return EstadisticasActivos(
         tickers=rentabilidades.tickers,
         rentabilidades_esperadas=rentabilidades.matriz.mean(axis=0),
-        matriz_covarianzas=np.atleast_2d(
-            np.cov(rentabilidades.matriz, rowvar=False, ddof=1)
-        ),
+        matriz_covarianzas=np.atleast_2d(np.cov(rentabilidades.matriz, rowvar=False, ddof=1)),
         n_observaciones=n_observaciones,
     )
 
@@ -203,15 +191,9 @@ def alinear_precios_mensuales(
     de `rentabilidades.tickers`. Todos los cierres existen: una rentabilidad
     solo se calcula con precio en su mes y en el anterior.
     """
-    indices = sorted(
-        {i for f in rentabilidades.fechas for i in (_indice_mes(f) - 1, _indice_mes(f))}
-    )
+    indices = sorted({i for f in rentabilidades.fechas for i in (_indice_mes(f) - 1, _indice_mes(f))})
     por_ticker = {
-        ticker: {
-            _indice_mes(f): p
-            for f, p in sorted(precios[ticker])
-            if np.isfinite(p) and p > 0
-        }
+        ticker: {_indice_mes(f): p for f, p in sorted(precios[ticker]) if np.isfinite(p) and p > 0}
         for ticker in rentabilidades.tickers
     }
     matriz = np.array(
@@ -236,9 +218,7 @@ def separar_historicos_cortos(
     suficientes: dict[str, list[tuple[date, float]]] = {}
     cortos: list[str] = []
     for ticker, serie in precios.items():
-        n_rentabilidades = len(
-            calcular_rentabilidades_mensuales({ticker: serie}).fechas
-        )
+        n_rentabilidades = len(calcular_rentabilidades_mensuales({ticker: serie}).fechas)
         if n_rentabilidades >= min_observaciones:
             suficientes[ticker] = serie
         else:
@@ -249,47 +229,34 @@ def separar_historicos_cortos(
 # ── Carteras ──────────────────────────────────────────────────────────────────
 
 
-def estadisticas_cartera(
-    pesos: Vector, rentabilidades_esperadas: Vector, covarianzas: Matriz
-) -> tuple[float, float]:
+def estadisticas_cartera(pesos: Vector, rentabilidades_esperadas: Vector, covarianzas: Matriz) -> tuple[float, float]:
     """Devuelve (rentabilidad, volatilidad): w·mu y sqrt(wᵀΣw)."""
     rentabilidad = float(pesos @ rentabilidades_esperadas)
     varianza = float(pesos @ covarianzas @ pesos)
     return rentabilidad, float(np.sqrt(max(varianza, 0.0)))
 
 
-def evaluar_cartera(
-    estadisticas: EstadisticasActivos, pesos: dict[str, float]
-) -> PuntoCartera:
+def evaluar_cartera(estadisticas: EstadisticasActivos, pesos: dict[str, float]) -> PuntoCartera:
     """
     Sitúa una cartera arbitraria en el plano rentabilidad-volatilidad.
 
     Los tickers ausentes de `pesos` valen 0 y los que no están en
     `estadisticas` se ignoran; los pesos resultantes se renormalizan a 1.
     """
-    vector = np.array(
-        [pesos.get(t, 0.0) for t in estadisticas.tickers], dtype=np.float64
-    )
+    vector = np.array([pesos.get(t, 0.0) for t in estadisticas.tickers], dtype=np.float64)
     if np.any(vector < 0) or vector.sum() <= 0:
-        raise ValueError(
-            "Los pesos deben ser no negativos y sumar más de 0 entre los activos "
-            "analizados."
-        )
+        raise ValueError("Los pesos deben ser no negativos y sumar más de 0 entre los activos analizados.")
     return _punto(estadisticas, vector / vector.sum())
 
 
-def rentabilidades_cartera(
-    rentabilidades: RentabilidadesMensuales, pesos: dict[str, float]
-) -> Vector:
+def rentabilidades_cartera(rentabilidades: RentabilidadesMensuales, pesos: dict[str, float]) -> Vector:
     """
     Rentabilidad mensual de una cartera de pesos fijos: w·r de cada mes.
 
     Es la columna "PORTFOLIO" de la hoja; los tickers ausentes de `pesos`
     valen 0 y los pesos se usan tal cual (sin renormalizar).
     """
-    vector = np.array(
-        [pesos.get(t, 0.0) for t in rentabilidades.tickers], dtype=np.float64
-    )
+    vector = np.array([pesos.get(t, 0.0) for t in rentabilidades.tickers], dtype=np.float64)
     serie: Vector = rentabilidades.matriz @ vector
     return serie
 
@@ -302,9 +269,7 @@ def calcular_cartera_minima_varianza(
     return _punto(estadisticas, _pesos_minima_varianza(estadisticas))
 
 
-def calcular_frontera_eficiente(
-    estadisticas: EstadisticasActivos, n_puntos: int = N_PUNTOS_FRONTERA
-) -> FronteraEficiente:
+def calcular_frontera_eficiente(estadisticas: EstadisticasActivos, n_puntos: int = N_PUNTOS_FRONTERA) -> FronteraEficiente:
     """
     Frontera eficiente long-only.
 
@@ -338,9 +303,7 @@ def calcular_frontera_eficiente(
         # activo que alcanza exactamente la rentabilidad objetivo.
         alfa = (objetivo - minima.rentabilidad) / rango
         inicial = (1 - alfa) * pesos_minima + alfa * mejor_activo
-        pesos = _minimizar_varianza(
-            estadisticas.matriz_covarianzas, inicial, mu, float(objetivo)
-        )
+        pesos = _minimizar_varianza(estadisticas.matriz_covarianzas, inicial, mu, float(objetivo))
         if pesos is not None:
             puntos.append(_punto(estadisticas, pesos))
     return FronteraEficiente(estadisticas, minima, puntos)
@@ -360,37 +323,27 @@ def _fecha_mes(indice: int) -> date:
 
 def _validar_numero_activos(n_activos: int) -> None:
     if n_activos < 2:
-        raise DatosInsuficientesError(
-            "Se necesitan al menos 2 activos con histórico de precios suficiente "
-            f"(hay {n_activos})."
-        )
+        raise DatosInsuficientesError(f"Se necesitan al menos 2 activos con histórico de precios suficiente (hay {n_activos}).")
 
 
 def _validar_estadisticas(estadisticas: EstadisticasActivos) -> None:
     """Exige al menos 2 activos y una covarianza finita y no singular."""
     _validar_numero_activos(len(estadisticas.tickers))
     covarianzas = estadisticas.matriz_covarianzas
-    if not np.all(np.isfinite(covarianzas)) or not np.all(
-        np.isfinite(estadisticas.rentabilidades_esperadas)
-    ):
+    if not np.all(np.isfinite(covarianzas)) or not np.all(np.isfinite(estadisticas.rentabilidades_esperadas)):
         raise DatosInsuficientesError("Las estadísticas contienen valores no finitos.")
     autovalores = np.linalg.eigvalsh(covarianzas)
     if autovalores[-1] <= 0 or autovalores[0] <= _TOLERANCIA_SINGULAR * autovalores[-1]:
         raise DatosInsuficientesError(
-            "La matriz de covarianzas es singular: hay activos sin variación o "
-            "linealmente dependientes entre sí."
+            "La matriz de covarianzas es singular: hay activos sin variación o linealmente dependientes entre sí."
         )
 
 
 def _pesos_minima_varianza(estadisticas: EstadisticasActivos) -> Vector:
     n_activos = len(estadisticas.tickers)
-    pesos = _minimizar_varianza(
-        estadisticas.matriz_covarianzas, np.full(n_activos, 1.0 / n_activos)
-    )
+    pesos = _minimizar_varianza(estadisticas.matriz_covarianzas, np.full(n_activos, 1.0 / n_activos))
     if pesos is None:
-        raise DatosInsuficientesError(
-            "No se pudo calcular la cartera de mínima varianza."
-        )
+        raise DatosInsuficientesError("No se pudo calcular la cartera de mínima varianza.")
     return pesos
 
 
@@ -410,14 +363,10 @@ def _minimizar_varianza(
     # Escalar la varianza a O(1) para que la tolerancia de SLSQP sea significativa
     escala = 1.0 / float(np.mean(np.diag(covarianzas)))
 
-    restricciones: list[dict[str, object]] = [
-        {"type": "eq", "fun": lambda w: w.sum() - 1.0, "jac": lambda w: unos}
-    ]
+    restricciones: list[dict[str, object]] = [{"type": "eq", "fun": lambda w: w.sum() - 1.0, "jac": lambda w: unos}]
     if rentabilidades_esperadas is not None and objetivo is not None:
         mu = rentabilidades_esperadas
-        restricciones.append(
-            {"type": "eq", "fun": lambda w: w @ mu - objetivo, "jac": lambda w: mu}
-        )
+        restricciones.append({"type": "eq", "fun": lambda w: w @ mu - objetivo, "jac": lambda w: mu})
 
     resultado = minimize(
         lambda w: escala * (w @ covarianzas @ w),

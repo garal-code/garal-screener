@@ -26,9 +26,7 @@ def listar_carteras(
     current_user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    return (
-        db.query(models.Cartera).filter(models.Cartera.user_id == current_user.id).all()
-    )
+    return db.query(models.Cartera).filter(models.Cartera.user_id == current_user.id).all()
 
 
 @router.delete("/{cartera_id}")

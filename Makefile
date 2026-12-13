@@ -5,9 +5,9 @@ PYTHON = .venv/bin/python
 # Check everything — same rules as CI, all at once
 check:
 	$(PYTHON) -m ruff check .
-	$(PYTHON) -m black --check --diff .
+	$(PYTHON) -m ruff format --check .
 	$(PYTHON) -m mypy . --ignore-missing-imports --no-error-summary
-	$(PYTHON) -m pytest
+	$(PYTHON) -m pytest --cov=. --cov-report=term-missing --cov-fail-under=70
 
 # Type check only
 typecheck:
@@ -15,5 +15,5 @@ typecheck:
 
 # Auto-fix what can be fixed
 resolve:
-	$(PYTHON) -m black .
 	$(PYTHON) -m ruff check . --fix
+	$(PYTHON) -m ruff format .

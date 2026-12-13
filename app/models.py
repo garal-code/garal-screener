@@ -43,9 +43,7 @@ class PasswordResetToken(Base):
     __tablename__ = "password_reset_tokens"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    user_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("users.id", ondelete="CASCADE")
-    )
+    user_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id", ondelete="CASCADE"))
     token_hash: Mapped[str] = mapped_column(String, unique=True, index=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime)
     used_at: Mapped[datetime | None] = mapped_column(DateTime)
@@ -65,9 +63,7 @@ class Cartera(Base):
 
     owner: Mapped["User"] = relationship("User", back_populates="carteras")
     # cascade="all, delete-orphan" -> al borrar cartera se borran sus movimientos
-    movimientos: Mapped[list["Movimiento"]] = relationship(
-        "Movimiento", back_populates="cartera", cascade="all, delete-orphan"
-    )
+    movimientos: Mapped[list["Movimiento"]] = relationship("Movimiento", back_populates="cartera", cascade="all, delete-orphan")
 
 
 class Instrumento(Base):
@@ -82,13 +78,9 @@ class Instrumento(Base):
     pais: Mapped[str | None] = mapped_column(String)
     moneda: Mapped[str | None] = mapped_column(String)  # EUR, USD, JPY...
     exchange: Mapped[str | None] = mapped_column(String)  # NYSE, BME, XETRA...
-    updated_at: Mapped[datetime | None] = mapped_column(
-        DateTime, default=datetime.now, onupdate=datetime.now
-    )
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime, default=datetime.now, onupdate=datetime.now)
 
-    movimientos: Mapped[list["Movimiento"]] = relationship(
-        "Movimiento", back_populates="instrumento"
-    )
+    movimientos: Mapped[list["Movimiento"]] = relationship("Movimiento", back_populates="instrumento")
 
 
 class Movimiento(Base):
@@ -103,48 +95,34 @@ class Movimiento(Base):
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    cartera_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("carteras.id", ondelete="CASCADE")
-    )
+    cartera_id: Mapped[int] = mapped_column(Integer, ForeignKey("carteras.id", ondelete="CASCADE"))
     instrumento_id: Mapped[int] = mapped_column(Integer, ForeignKey("instrumentos.id"))
     tipo: Mapped[str] = mapped_column(String)  # compra | venta
     fecha: Mapped[date] = mapped_column(Date)
     cantidad: Mapped[float] = mapped_column(Float)
     precio: Mapped[float] = mapped_column(Float)  # en moneda original del instrumento
     comision: Mapped[float] = mapped_column(Float, default=0.0)  # opcional, default 0
-    tipo_cambio: Mapped[float | None] = mapped_column(
-        Float
-    )  # opcional, EUR/moneda en la fecha
+    tipo_cambio: Mapped[float | None] = mapped_column(Float)  # opcional, EUR/moneda en la fecha
     notas: Mapped[str | None] = mapped_column(Text)
     # Broker transaction ID when the movement comes from a CSV import
     referencia_externa: Mapped[str | None] = mapped_column(String)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
 
     cartera: Mapped["Cartera"] = relationship("Cartera", back_populates="movimientos")
-    instrumento: Mapped["Instrumento"] = relationship(
-        "Instrumento", back_populates="movimientos"
-    )
+    instrumento: Mapped["Instrumento"] = relationship("Instrumento", back_populates="movimientos")
 
 
 class PlantillaImportacion(Base):
     """Saved CSV column mapping of one user (see schemas.PlantillaConfig)."""
 
     __tablename__ = "plantillas_importacion"
-    __table_args__ = (
-        UniqueConstraint(
-            "user_id", "nombre", name="uq_plantillas_importacion_user_nombre"
-        ),
-    )
+    __table_args__ = (UniqueConstraint("user_id", "nombre", name="uq_plantillas_importacion_user_nombre"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    user_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True
-    )
+    user_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True)
     nombre: Mapped[str] = mapped_column(String)
     config: Mapped[dict] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime, default=datetime.now, onupdate=datetime.now
-    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, onupdate=datetime.now)
 
     user: Mapped["User"] = relationship("User", back_populates="plantillas_importacion")
