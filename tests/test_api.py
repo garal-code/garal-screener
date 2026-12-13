@@ -954,9 +954,7 @@ class TestInstrumentos:
     def test_instrumentos_requiere_sesion(
         self, client, db_session, method, path, json_body
     ):
-        db_session.add(
-            models.Instrumento(id=1, isin="US0378331005", nombre="Apple")
-        )
+        db_session.add(models.Instrumento(id=1, isin="US0378331005", nombre="Apple"))
         db_session.commit()
         kwargs = {"json": json_body} if json_body is not None else {}
         with mock_precios():
@@ -969,9 +967,7 @@ class TestInstrumentos:
         assert instrumento.sector is None
 
     def test_borrado_masivo_de_instrumentos_no_existe(self, auth_client, db_session):
-        db_session.add(
-            models.Instrumento(id=1, isin="US0378331005", nombre="Apple")
-        )
+        db_session.add(models.Instrumento(id=1, isin="US0378331005", nombre="Apple"))
         db_session.commit()
         r = auth_client.delete(f"{BASE}/instrumentos")
         assert r.status_code == 405
