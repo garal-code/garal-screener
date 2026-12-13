@@ -37,9 +37,7 @@ def mock_httpx_response(json_data, status_code=200):
     if status_code >= 400:
         import httpx
 
-        response.raise_for_status.side_effect = httpx.HTTPStatusError(
-            "error", request=MagicMock(), response=response
-        )
+        response.raise_for_status.side_effect = httpx.HTTPStatusError("error", request=MagicMock(), response=response)
     return response
 
 
@@ -87,9 +85,7 @@ class TestObtenerPreciosBatch:
         def fake_yfinance(ticker):
             return perfiles.get(ticker)
 
-        with patch(
-            "app.services.precios._obtener_info_yfinance", side_effect=fake_yfinance
-        ):
+        with patch("app.services.precios._obtener_info_yfinance", side_effect=fake_yfinance):
             result = await obtener_precios_batch(["AAPL", "MSFT"])
         assert result == {"AAPL": 150.0, "MSFT": 300.0}
 
@@ -111,9 +107,7 @@ class TestObtenerPreciosBatch:
         def fake_yfinance(ticker):
             return perfiles.get(ticker)
 
-        with patch(
-            "app.services.precios._obtener_info_yfinance", side_effect=fake_yfinance
-        ):
+        with patch("app.services.precios._obtener_info_yfinance", side_effect=fake_yfinance):
             result = await obtener_precios_batch(["NVDA", "UNKNOWN"])
         assert result == {"NVDA": 500.0}
 
@@ -129,9 +123,7 @@ class TestObtenerPreciosBatch:
                 raise RuntimeError("network error")
             return {"precio": 100.0}
 
-        with patch(
-            "app.services.precios._obtener_info_yfinance", side_effect=fake_yfinance
-        ):
+        with patch("app.services.precios._obtener_info_yfinance", side_effect=fake_yfinance):
             result = await obtener_precios_batch(["AAPL", "BAD"])
         assert "AAPL" in result
         assert "BAD" not in result
@@ -147,9 +139,7 @@ class TestBuscarTickerPorIsin:
         data = [{"data": [{"ticker": "SAN", "exchCode": "SM"}]}]
         resp = mock_httpx_response(data)
         with patch("httpx.AsyncClient") as mock_client:
-            mock_client.return_value.__aenter__ = AsyncMock(
-                return_value=MagicMock(post=AsyncMock(return_value=resp))
-            )
+            mock_client.return_value.__aenter__ = AsyncMock(return_value=MagicMock(post=AsyncMock(return_value=resp)))
             mock_client.return_value.__aexit__ = AsyncMock(return_value=False)
             ticker = await buscar_ticker_por_isin("ES0113900J37")
         assert ticker == "SAN.MC"
@@ -160,9 +150,7 @@ class TestBuscarTickerPorIsin:
         data = [{}]
         resp = mock_httpx_response(data)
         with patch("httpx.AsyncClient") as mock_client:
-            mock_client.return_value.__aenter__ = AsyncMock(
-                return_value=MagicMock(post=AsyncMock(return_value=resp))
-            )
+            mock_client.return_value.__aenter__ = AsyncMock(return_value=MagicMock(post=AsyncMock(return_value=resp)))
             mock_client.return_value.__aexit__ = AsyncMock(return_value=False)
             ticker = await buscar_ticker_por_isin("XX0000000000")
         assert ticker is None
@@ -170,9 +158,7 @@ class TestBuscarTickerPorIsin:
     @pytest.mark.asyncio
     async def test_error_devuelve_none(self):
         with patch("httpx.AsyncClient") as mock_client:
-            mock_client.return_value.__aenter__ = AsyncMock(
-                side_effect=Exception("network")
-            )
+            mock_client.return_value.__aenter__ = AsyncMock(side_effect=Exception("network"))
             mock_client.return_value.__aexit__ = AsyncMock(return_value=False)
             ticker = await buscar_ticker_por_isin("XX0000000000")
         assert ticker is None
@@ -280,12 +266,8 @@ class TestObtenerPreciosByDateBatch:
         async def fake_fetch(ticker, fecha):
             return 100.0 if ticker == "AAPL" else None
 
-        with patch(
-            "app.services.precios.obtener_precio_by_date", side_effect=fake_fetch
-        ):
-            result = await obtener_precios_by_date_batch(
-                ["AAPL", "BAD"], _date(2024, 1, 15)
-            )
+        with patch("app.services.precios.obtener_precio_by_date", side_effect=fake_fetch):
+            result = await obtener_precios_by_date_batch(["AAPL", "BAD"], _date(2024, 1, 15))
         assert result == {"AAPL": 100.0}
 
 
@@ -375,9 +357,7 @@ def _df_descarga_multi(datos: dict[str, list[float]], fechas: list[str]):
         [(campo, t) for campo in ("Close", "Open") for t in datos],
         names=["Price", "Ticker"],
     )
-    valores = {
-        (campo, t): serie for campo in ("Close", "Open") for t, serie in datos.items()
-    }
+    valores = {(campo, t): serie for campo in ("Close", "Open") for t, serie in datos.items()}
     return pd.DataFrame(valores, index=pd.to_datetime(fechas), columns=columnas)
 
 
@@ -387,13 +367,9 @@ class TestFetchPreciosMensuales:
     def test_varios_tickers_devuelve_series_ordenadas(self):
         from app.services.precios import _fetch_precios_mensuales
 
-        df = _df_descarga_multi(
-            {"AAPL": [100.0, 110.0, 121.0], "MSFT": [50.0, 55.0, 60.5]}, self.FECHAS
-        )
+        df = _df_descarga_multi({"AAPL": [100.0, 110.0, 121.0], "MSFT": [50.0, 55.0, 60.5]}, self.FECHAS)
         with patch("yfinance.download", return_value=df) as mock_dl:
-            result = _fetch_precios_mensuales(
-                ["AAPL", "MSFT"], _date(2024, 1, 1), _date(2024, 3, 31)
-            )
+            result = _fetch_precios_mensuales(["AAPL", "MSFT"], _date(2024, 1, 1), _date(2024, 3, 31))
         # Una única descarga para todos los tickers, mensual y ajustada
         mock_dl.assert_called_once()
         kwargs = mock_dl.call_args.kwargs
@@ -420,39 +396,25 @@ class TestFetchPreciosMensuales:
             index=pd.to_datetime(self.FECHAS[:2]),
         )
         with patch("yfinance.download", return_value=df):
-            result = _fetch_precios_mensuales(
-                ["SAN.MC"], _date(2024, 1, 1), _date(2024, 2, 28)
-            )
-        assert result == {
-            "SAN.MC": [(_date(2024, 1, 1), 10.0), (_date(2024, 2, 1), 11.0)]
-        }
+            result = _fetch_precios_mensuales(["SAN.MC"], _date(2024, 1, 1), _date(2024, 2, 28))
+        assert result == {"SAN.MC": [(_date(2024, 1, 1), 10.0), (_date(2024, 2, 1), 11.0)]}
 
     def test_un_ticker_con_columnas_multiindex(self):
         from app.services.precios import _fetch_precios_mensuales
 
         df = _df_descarga_multi({"SAN.MC": [10.0, 11.0]}, self.FECHAS[:2])
         with patch("yfinance.download", return_value=df):
-            result = _fetch_precios_mensuales(
-                ["SAN.MC"], _date(2024, 1, 1), _date(2024, 2, 28)
-            )
-        assert result == {
-            "SAN.MC": [(_date(2024, 1, 1), 10.0), (_date(2024, 2, 1), 11.0)]
-        }
+            result = _fetch_precios_mensuales(["SAN.MC"], _date(2024, 1, 1), _date(2024, 2, 28))
+        assert result == {"SAN.MC": [(_date(2024, 1, 1), 10.0), (_date(2024, 2, 1), 11.0)]}
 
     def test_ticker_sin_datos_se_omite_y_nan_se_descartan(self):
         from app.services.precios import _fetch_precios_mensuales
 
         nan = float("nan")
-        df = _df_descarga_multi(
-            {"AAPL": [100.0, nan, 121.0], "BAD": [nan, nan, nan]}, self.FECHAS
-        )
+        df = _df_descarga_multi({"AAPL": [100.0, nan, 121.0], "BAD": [nan, nan, nan]}, self.FECHAS)
         with patch("yfinance.download", return_value=df):
-            result = _fetch_precios_mensuales(
-                ["AAPL", "BAD"], _date(2024, 1, 1), _date(2024, 3, 31)
-            )
-        assert result == {
-            "AAPL": [(_date(2024, 1, 1), 100.0), (_date(2024, 3, 1), 121.0)]
-        }
+            result = _fetch_precios_mensuales(["AAPL", "BAD"], _date(2024, 1, 1), _date(2024, 3, 31))
+        assert result == {"AAPL": [(_date(2024, 1, 1), 100.0), (_date(2024, 3, 1), 121.0)]}
 
     def test_fechas_se_normalizan_al_primer_dia_del_mes(self):
         from app.services.precios import _fetch_precios_mensuales
@@ -464,9 +426,7 @@ class TestFetchPreciosMensuales:
             ["2024-01-01", "2024-02-01", "2024-02-15"],
         )
         with patch("yfinance.download", return_value=df):
-            result = _fetch_precios_mensuales(
-                ["AAPL", "MSFT"], _date(2024, 1, 1), _date(2024, 2, 15)
-            )
+            result = _fetch_precios_mensuales(["AAPL", "MSFT"], _date(2024, 1, 1), _date(2024, 2, 15))
         assert result["AAPL"] == [
             (_date(2024, 1, 1), 100.0),
             (_date(2024, 2, 1), 112.0),
@@ -478,18 +438,14 @@ class TestFetchPreciosMensuales:
         # Un fallo del proveedor nunca debe confundirse con "sin datos"
         with patch("yfinance.download", side_effect=ConnectionError("timeout")):
             with pytest.raises(ProveedorPreciosError):
-                _fetch_precios_mensuales(
-                    ["AAPL"], _date(2024, 1, 1), _date(2024, 3, 31)
-                )
+                _fetch_precios_mensuales(["AAPL"], _date(2024, 1, 1), _date(2024, 3, 31))
 
     def test_descarga_vacia_lanza_error_de_proveedor(self):
         from app.services.precios import _fetch_precios_mensuales
 
         with patch("yfinance.download", return_value=pd.DataFrame()):
             with pytest.raises(ProveedorPreciosError):
-                _fetch_precios_mensuales(
-                    ["AAPL"], _date(2024, 1, 1), _date(2024, 3, 31)
-                )
+                _fetch_precios_mensuales(["AAPL"], _date(2024, 1, 1), _date(2024, 3, 31))
 
     def test_todo_nan_lanza_error_de_proveedor(self):
         from app.services.precios import _fetch_precios_mensuales
@@ -497,14 +453,10 @@ class TestFetchPreciosMensuales:
         # yfinance suele registrar el fallo y devolver columnas vacías en vez
         # de lanzar una excepción
         nan = float("nan")
-        df = _df_descarga_multi(
-            {"AAPL": [nan, nan, nan], "MSFT": [nan, nan, nan]}, self.FECHAS
-        )
+        df = _df_descarga_multi({"AAPL": [nan, nan, nan], "MSFT": [nan, nan, nan]}, self.FECHAS)
         with patch("yfinance.download", return_value=df):
             with pytest.raises(ProveedorPreciosError):
-                _fetch_precios_mensuales(
-                    ["AAPL", "MSFT"], _date(2024, 1, 1), _date(2024, 3, 31)
-                )
+                _fetch_precios_mensuales(["AAPL", "MSFT"], _date(2024, 1, 1), _date(2024, 3, 31))
 
     def test_mes_en_curso_nunca_se_devuelve(self):
         from app.services.precios import _fetch_precios_mensuales
@@ -519,12 +471,8 @@ class TestFetchPreciosMensuales:
             patch("app.services.precios._hoy", return_value=_date(2026, 10, 4)),
             patch("yfinance.download", return_value=df),
         ):
-            result = _fetch_precios_mensuales(
-                ["AAPL"], _date(2026, 8, 1), _date(2026, 10, 4)
-            )
-        assert result == {
-            "AAPL": [(_date(2026, 8, 1), 100.0), (_date(2026, 9, 1), 110.0)]
-        }
+            result = _fetch_precios_mensuales(["AAPL"], _date(2026, 8, 1), _date(2026, 10, 4))
+        assert result == {"AAPL": [(_date(2026, 8, 1), 100.0), (_date(2026, 9, 1), 110.0)]}
 
     def test_solo_el_mes_en_curso_no_es_fallo_del_proveedor(self):
         from app.services.precios import _fetch_precios_mensuales
@@ -536,9 +484,7 @@ class TestFetchPreciosMensuales:
             patch("app.services.precios._hoy", return_value=_date(2026, 10, 4)),
             patch("yfinance.download", return_value=df),
         ):
-            result = _fetch_precios_mensuales(
-                ["NEW"], _date(2026, 8, 1), _date(2026, 10, 4)
-            )
+            result = _fetch_precios_mensuales(["NEW"], _date(2026, 8, 1), _date(2026, 10, 4))
         assert result == {}
 
 
@@ -561,9 +507,7 @@ class TestObtenerPreciosMensualesBatch:
     @pytest.mark.asyncio
     async def test_lista_vacia_no_llama_a_yfinance(self):
         with patch("app.services.precios._fetch_precios_mensuales") as mock_fetch:
-            result = await obtener_precios_mensuales_batch(
-                [], _date(2024, 1, 1), _date(2024, 3, 31)
-            )
+            result = await obtener_precios_mensuales_batch([], _date(2024, 1, 1), _date(2024, 3, 31))
         assert result == {}
         mock_fetch.assert_not_called()
 
@@ -574,13 +518,9 @@ class TestObtenerPreciosMensualesBatch:
             "app.services.precios._fetch_precios_mensuales",
             return_value={"AAPL": serie},
         ) as mock_fetch:
-            result = await obtener_precios_mensuales_batch(
-                ["AAPL", "AAPL", ""], _date(2024, 1, 1), _date(2024, 3, 31)
-            )
+            result = await obtener_precios_mensuales_batch(["AAPL", "AAPL", ""], _date(2024, 1, 1), _date(2024, 3, 31))
         assert result == {"AAPL": serie}
-        mock_fetch.assert_called_once_with(
-            ["AAPL"], _date(2024, 1, 1), _date(2024, 3, 31)
-        )
+        mock_fetch.assert_called_once_with(["AAPL"], _date(2024, 1, 1), _date(2024, 3, 31))
 
     @pytest.mark.asyncio
     async def test_error_de_proveedor_se_propaga(self):
@@ -589,6 +529,4 @@ class TestObtenerPreciosMensualesBatch:
             side_effect=ProveedorPreciosError("caído"),
         ):
             with pytest.raises(ProveedorPreciosError):
-                await obtener_precios_mensuales_batch(
-                    ["AAPL"], _date(2024, 1, 1), _date(2024, 3, 31)
-                )
+                await obtener_precios_mensuales_batch(["AAPL"], _date(2024, 1, 1), _date(2024, 3, 31))

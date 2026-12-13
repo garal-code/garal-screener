@@ -167,9 +167,7 @@ class PlantillaConfig(BaseModel):
     @classmethod
     def _formato_con_directivas(cls, v: str | None) -> str | None:
         if v is not None and not re.search(r"%[a-zA-Z]", v):
-            raise ValueError(
-                "formato_fecha debe usar directivas strptime, por ejemplo %d/%m/%Y"
-            )
+            raise ValueError("formato_fecha debe usar directivas strptime, por ejemplo %d/%m/%Y")
         return v
 
     @model_validator(mode="after")
@@ -179,18 +177,14 @@ class PlantillaConfig(BaseModel):
         compra = {v.casefold() for v in self.valores_compra}
         comunes = sorted(v for v in self.valores_venta if v.casefold() in compra)
         if comunes:
-            raise ValueError(
-                f"Un valor no puede ser de compra y venta a la vez: {', '.join(comunes)}"
-            )
+            raise ValueError(f"Un valor no puede ser de compra y venta a la vez: {', '.join(comunes)}")
         if self.delimitador == self.separador_decimal:
             raise ValueError("El delimitador no puede ser igual al separador decimal")
         return self
 
 
 class PlantillaImportacionIn(BaseModel):
-    nombre: Annotated[
-        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)
-    ]
+    nombre: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
     config: PlantillaConfig
 
 
@@ -366,9 +360,7 @@ class PuntoCarteraOut(BaseModel):
     )
     volatilidad: float = Field(description="Desviación típica mensual: sqrt(varianza)")
     varianza: float = Field(description="Varianza mensual de la cartera: wᵀΣw")
-    pesos: dict[str, float] = Field(
-        description="Peso de cada ticker: en [0, 1] (sin ventas en corto) y suman 1."
-    )
+    pesos: dict[str, float] = Field(description="Peso de cada ticker: en [0, 1] (sin ventas en corto) y suman 1.")
 
 
 # Por qué una posición abierta queda fuera del análisis:
@@ -403,14 +395,9 @@ class DatosEntradaFrontera(BaseModel):
         )
     )
     precios: list[list[float]] = Field(
-        description=(
-            "Cierre ajustado mensual en moneda nativa: filas = `fechas_precios`, "
-            "columnas = `tickers`."
-        )
+        description=("Cierre ajustado mensual en moneda nativa: filas = `fechas_precios`, columnas = `tickers`.")
     )
-    fechas: list[date] = Field(
-        description="Meses (día 1) de cada rentabilidad; n_observaciones elementos"
-    )
+    fechas: list[date] = Field(description="Meses (día 1) de cada rentabilidad; n_observaciones elementos")
     rentabilidades: list[list[float]] = Field(
         description=(
             "Rentabilidad simple mensual: filas = `fechas`, columnas = `tickers`. "
@@ -422,29 +409,17 @@ class DatosEntradaFrontera(BaseModel):
 class EstadisticasActivosOut(BaseModel):
     """Estadísticas por activo en el orden de `tickers` (media y covarianza en la raíz)."""
 
-    varianzas: list[float] = Field(
-        description="Varianza muestral (n-1) mensual: diagonal de la covarianza"
-    )
-    volatilidades: list[float] = Field(
-        description="Desviación típica muestral (n-1) mensual: sqrt(varianza)"
-    )
-    matriz_correlaciones: list[list[float]] = Field(
-        description="Correlaciones derivadas de la covarianza: Σij / (σi·σj)"
-    )
+    varianzas: list[float] = Field(description="Varianza muestral (n-1) mensual: diagonal de la covarianza")
+    volatilidades: list[float] = Field(description="Desviación típica muestral (n-1) mensual: sqrt(varianza)")
+    matriz_correlaciones: list[list[float]] = Field(description="Correlaciones derivadas de la covarianza: Σij / (σi·σj)")
 
 
 class DetalleCarteraActual(BaseModel):
     valores_eur: dict[str, float] = Field(
-        description=(
-            "Valor de mercado EUR de cada posición incluida; de él salen los pesos "
-            "de `cartera_actual`"
-        )
+        description=("Valor de mercado EUR de cada posición incluida; de él salen los pesos de `cartera_actual`")
     )
     rentabilidades: list[float] = Field(
-        description=(
-            "Rentabilidad mensual de la cartera actual en cada mes de `fechas`: "
-            "pesos · rentabilidades del mes"
-        )
+        description=("Rentabilidad mensual de la cartera actual en cada mes de `fechas`: pesos · rentabilidades del mes")
     )
 
 

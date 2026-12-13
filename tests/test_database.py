@@ -36,10 +36,7 @@ def test_normalize_database_url(url, expected):
 
 def test_normalize_only_rewrites_the_scheme():
     url = "postgres://user:postgres://odd@host:5432/postgresql://db"
-    assert (
-        normalize_database_url(url)
-        == "postgresql+psycopg2://user:postgres://odd@host:5432/postgresql://db"
-    )
+    assert normalize_database_url(url) == "postgresql+psycopg2://user:postgres://odd@host:5432/postgresql://db"
 
 
 def test_postgres_url_resolves_to_the_installed_psycopg2_driver():

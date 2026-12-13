@@ -90,11 +90,7 @@ class TestRentabilidadesMensuales:
         meses = _meses(5)
         precios = {
             "A": list(zip(meses, [100.0, 110.0, 121.0, 133.1, 146.41], strict=True)),
-            "B": [
-                (m, p)
-                for m, p in zip(meses, [10.0, 11.0, 0, 13.0, 14.3], strict=True)
-                if p
-            ],
+            "B": [(m, p) for m, p in zip(meses, [10.0, 11.0, 0, 13.0, 14.3], strict=True) if p],
         }
         r = calcular_rentabilidades_mensuales(precios)
         assert r.fechas == [date(2020, 2, 1), date(2020, 5, 1)]
@@ -110,17 +106,13 @@ class TestEstadisticasActivos:
         }
         est = calcular_estadisticas_activos(precios)
 
-        matriz = np.column_stack(
-            [np.diff(p) / np.array(p[:-1]) for p in (PRECIOS_A, PRECIOS_B, PRECIOS_C)]
-        )
+        matriz = np.column_stack([np.diff(p) / np.array(p[:-1]) for p in (PRECIOS_A, PRECIOS_B, PRECIOS_C)])
         assert est.tickers == ["A", "B", "C"]
         assert est.n_observaciones == 12
         np.testing.assert_allclose(est.rentabilidades_esperadas, matriz.mean(axis=0))
         np.testing.assert_allclose(est.matriz_covarianzas, np.cov(matriz, rowvar=False))
         # Denominador n-1 (muestral), no n (poblacional)
-        np.testing.assert_allclose(
-            est.matriz_covarianzas[0, 0], matriz[:, 0].var(ddof=1)
-        )
+        np.testing.assert_allclose(est.matriz_covarianzas[0, 0], matriz[:, 0].var(ddof=1))
 
     def test_menos_de_dos_activos_lanza_error(self):
         with pytest.raises(DatosInsuficientesError, match="2 activos"):
@@ -133,9 +125,7 @@ class TestEstadisticasActivos:
     def test_pocas_observaciones_lanza_error(self):
         # 12 precios -> 11 rentabilidades < mínimo de 12
         with pytest.raises(DatosInsuficientesError, match="observaciones"):
-            calcular_estadisticas_activos(
-                {"A": _serie(PRECIOS_A[:12]), "B": _serie(PRECIOS_B[:12])}
-            )
+            calcular_estadisticas_activos({"A": _serie(PRECIOS_A[:12]), "B": _serie(PRECIOS_B[:12])})
 
     def test_minimo_de_observaciones_configurable(self):
         est = calcular_estadisticas_activos(
@@ -169,9 +159,7 @@ class TestCarteraMinimaVarianza:
 
         pesos = [cartera.pesos[t] for t in TICKERS_HOJA]
         np.testing.assert_allclose(pesos, pesos_cerrados, atol=1e-3)
-        np.testing.assert_allclose(
-            pesos, [0.1325, 0.1674, 0.3193, 0.2491, 0.1317], atol=1e-3
-        )
+        np.testing.assert_allclose(pesos, [0.1325, 0.1674, 0.3193, 0.2491, 0.1317], atol=1e-3)
         assert cartera.volatilidad**2 == pytest.approx(0.000531617, rel=1e-4)
         assert cartera.volatilidad == pytest.approx(0.02306, abs=1e-4)
         assert cartera.rentabilidad == pytest.approx(0.02376, abs=1e-4)
@@ -214,9 +202,7 @@ class TestFronteraEficiente:
             assert all(0.0 <= w <= 1.0 for w in punto.pesos.values())
             assert sum(punto.pesos.values()) == pytest.approx(1.0, abs=1e-6)
 
-    def test_rentabilidad_creciente_y_volatilidad_no_decreciente(
-        self, estadisticas_hoja
-    ):
+    def test_rentabilidad_creciente_y_volatilidad_no_decreciente(self, estadisticas_hoja):
         frontera = calcular_frontera_eficiente(estadisticas_hoja, n_puntos=20)
         rentabilidades = [p.rentabilidad for p in frontera.puntos]
         volatilidades = [p.volatilidad for p in frontera.puntos]
@@ -307,9 +293,7 @@ class TestSepararHistoricosCortos:
         # 13 precios pero falta un mes intermedio: solo 11 rentabilidades propias
         serie = _serie(PRECIOS_A + [130])
         con_hueco = serie[:5] + serie[6:]
-        suficientes, cortos = separar_historicos_cortos(
-            {"A": con_hueco}, min_observaciones=12
-        )
+        suficientes, cortos = separar_historicos_cortos({"A": con_hueco}, min_observaciones=12)
         assert suficientes == {}
         assert cortos == ["A"]
 
@@ -338,11 +322,7 @@ class TestAlinearPreciosMensuales:
         meses = _meses(5)
         precios = {
             "A": list(zip(meses, [100.0, 110.0, 121.0, 133.1, 146.41], strict=True)),
-            "B": [
-                (m, p)
-                for m, p in zip(meses, [10.0, 11.0, 0, 13.0, 14.3], strict=True)
-                if p
-            ],
+            "B": [(m, p) for m, p in zip(meses, [10.0, 11.0, 0, 13.0, 14.3], strict=True) if p],
         }
         r = calcular_rentabilidades_mensuales(precios)
         fechas_precios, matriz = alinear_precios_mensuales(precios, r)
@@ -355,9 +335,7 @@ class TestAlinearPreciosMensuales:
             date(2020, 4, 1),
             date(2020, 5, 1),
         ]
-        np.testing.assert_allclose(
-            matriz, [[100.0, 10.0], [110.0, 11.0], [133.1, 13.0], [146.41, 14.3]]
-        )
+        np.testing.assert_allclose(matriz, [[100.0, 10.0], [110.0, 11.0], [133.1, 13.0], [146.41, 14.3]])
 
 
 class TestEstadisticasDescriptivas:
@@ -412,6 +390,4 @@ class TestPuntoCarteraVarianza:
         frontera = calcular_frontera_eficiente(estadisticas_hoja, n_puntos=5)
         for punto in [*frontera.puntos, frontera.cartera_minima_varianza]:
             assert punto.varianza == pytest.approx(punto.volatilidad**2)
-        assert frontera.cartera_minima_varianza.varianza == pytest.approx(
-            0.000531617, rel=1e-4
-        )
+        assert frontera.cartera_minima_varianza.varianza == pytest.approx(0.000531617, rel=1e-4)

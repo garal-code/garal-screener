@@ -21,9 +21,7 @@ def normalize_database_url(url: str) -> str:
     return url
 
 
-DATABASE_URL = normalize_database_url(
-    os.getenv("DATABASE_URL", "sqlite:///./cartera.db")
-)
+DATABASE_URL = normalize_database_url(os.getenv("DATABASE_URL", "sqlite:///./cartera.db"))
 
 # SQLite necesita check_same_thread=False para funcionar con FastAPI
 connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}

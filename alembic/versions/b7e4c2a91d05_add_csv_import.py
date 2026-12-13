@@ -32,9 +32,7 @@ def upgrade() -> None:
         sa.Column("updated_at", sa.DateTime(), nullable=False),
         sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id"),
-        sa.UniqueConstraint(
-            "user_id", "nombre", name="uq_plantillas_importacion_user_nombre"
-        ),
+        sa.UniqueConstraint("user_id", "nombre", name="uq_plantillas_importacion_user_nombre"),
     )
     op.create_index(
         op.f("ix_plantillas_importacion_id"),
@@ -62,15 +60,9 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     with op.batch_alter_table("movimientos", schema=None) as batch_op:
-        batch_op.drop_constraint(
-            "uq_movimientos_cartera_referencia_externa", type_="unique"
-        )
+        batch_op.drop_constraint("uq_movimientos_cartera_referencia_externa", type_="unique")
         batch_op.drop_column("referencia_externa")
 
-    op.drop_index(
-        op.f("ix_plantillas_importacion_user_id"), table_name="plantillas_importacion"
-    )
-    op.drop_index(
-        op.f("ix_plantillas_importacion_id"), table_name="plantillas_importacion"
-    )
+    op.drop_index(op.f("ix_plantillas_importacion_user_id"), table_name="plantillas_importacion")
+    op.drop_index(op.f("ix_plantillas_importacion_id"), table_name="plantillas_importacion")
     op.drop_table("plantillas_importacion")

@@ -22,9 +22,7 @@ import yfinance as yf
 
 _YAHOO_HEADERS = {
     "User-Agent": (
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-        "AppleWebKit/537.36 (KHTML, like Gecko) "
-        "Chrome/120.0.0.0 Safari/537.36"
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
     ),
     "Accept": "application/json",
 }
@@ -70,9 +68,7 @@ async def enriquecer_por_isin(isin: str) -> dict | None:
                 "moneda": perfil.get("moneda"),
                 "exchange": perfil.get("exchange"),
             }
-        print(
-            f"[yfinance] Ticker {ticker} no encontrado, intentando búsqueda directa por ISIN..."
-        )
+        print(f"[yfinance] Ticker {ticker} no encontrado, intentando búsqueda directa por ISIN...")
 
     # 2. Fallback: búsqueda directa en Yahoo por ISIN, iterando candidatos
     candidatos = await _buscar_tickers_en_yahoo(isin)
@@ -93,9 +89,7 @@ async def enriquecer_por_isin(isin: str) -> dict | None:
                 "exchange": perfil.get("exchange"),
             }
 
-    print(
-        f"[yfinance] Ningún candidato de Yahoo funcionó para ISIN {isin}: {candidatos}"
-    )
+    print(f"[yfinance] Ningún candidato de Yahoo funcionó para ISIN {isin}: {candidatos}")
     return None
 
 
@@ -145,9 +139,7 @@ async def _buscar_tickers_en_yahoo(isin: str) -> list[str]:
     Devuelve lista ordenada por relevancia para iterar hasta encontrar uno válido.
     """
     try:
-        async with httpx.AsyncClient(
-            timeout=10, headers=_YAHOO_HEADERS, follow_redirects=True
-        ) as client:
+        async with httpx.AsyncClient(timeout=10, headers=_YAHOO_HEADERS, follow_redirects=True) as client:
             r = await client.get(
                 "https://query1.finance.yahoo.com/v1/finance/search",
                 params={"q": isin, "lang": "en-US", "type": "quotes"},
@@ -169,22 +161,14 @@ def _obtener_info_yfinance(ticker: str) -> dict | None:
         t = yf.Ticker(ticker)
         info = t.info
 
-        if (
-            not info
-            or info.get("trailingPegRatio") is None
-            and not info.get("longName")
-        ):
+        if not info or info.get("trailingPegRatio") is None and not info.get("longName"):
             # yfinance devuelve un dict vacío o inútil si el ticker no existe
             return None
 
         quote_type = info.get("quoteType", "")
         tipo = _tipo_desde_quote_type(quote_type)
 
-        precio = (
-            info.get("regularMarketPrice")
-            or info.get("currentPrice")
-            or info.get("previousClose")
-        )
+        precio = info.get("regularMarketPrice") or info.get("currentPrice") or info.get("previousClose")
 
         return {
             "nombre": info.get("longName") or info.get("shortName"),
@@ -214,15 +198,9 @@ async def obtener_precios_batch(tickers: list[str]) -> dict[str, float]:
     if not tickers:
         return {}
 
-    resultados = await asyncio.gather(
-        *[_obtener_precio_actual(ticker) for ticker in tickers], return_exceptions=True
-    )
+    resultados = await asyncio.gather(*[_obtener_precio_actual(ticker) for ticker in tickers], return_exceptions=True)
     # Sino existe ticker en yahoo no vamos a encontrar precios
-    return {
-        ticker: precio
-        for ticker, precio in zip(tickers, resultados)
-        if isinstance(precio, float)
-    }  # noqa: B905
+    return {ticker: precio for ticker, precio in zip(tickers, resultados) if isinstance(precio, float)}  # noqa: B905
 
 
 async def _obtener_precio_actual(ticker: str) -> float | None:
@@ -263,21 +241,13 @@ def _fetch_precio_by_date(ticker: str, fecha: date) -> float | None:
         return None
 
 
-async def obtener_precios_by_date_batch(
-    tickers: list[str], fecha: date
-) -> dict[str, float]:
+async def obtener_precios_by_date_batch(tickers: list[str], fecha: date) -> dict[str, float]:
     """Obtiene precios de cierre de múltiples tickers en una fecha, en paralelo."""
     if not tickers:
         return {}
 
-    resultados = await asyncio.gather(
-        *[obtener_precio_by_date(t, fecha) for t in tickers], return_exceptions=True
-    )
-    return {
-        ticker: precio
-        for ticker, precio in zip(tickers, resultados)
-        if isinstance(precio, float)
-    }  # noqa: B905
+    resultados = await asyncio.gather(*[obtener_precio_by_date(t, fecha) for t in tickers], return_exceptions=True)
+    return {ticker: precio for ticker, precio in zip(tickers, resultados) if isinstance(precio, float)}  # noqa: B905
 
 
 # ── Series históricas mensuales ───────────────────────────────────────────────
@@ -321,14 +291,10 @@ async def obtener_precios_mensuales_batch(
     if not tickers_unicos:
         return {}
     loop = asyncio.get_event_loop()
-    return await loop.run_in_executor(
-        None, _fetch_precios_mensuales, tickers_unicos, fecha_inicio, fecha_fin
-    )
+    return await loop.run_in_executor(None, _fetch_precios_mensuales, tickers_unicos, fecha_inicio, fecha_fin)
 
 
-def _fetch_precios_mensuales(
-    tickers: list[str], fecha_inicio: date, fecha_fin: date
-) -> dict[str, list[tuple[date, float]]]:
+def _fetch_precios_mensuales(tickers: list[str], fecha_inicio: date, fecha_fin: date) -> dict[str, list[tuple[date, float]]]:
     """
     Descarga (síncrona) los cierres mensuales ajustados de todos los tickers.
 
@@ -352,14 +318,10 @@ def _fetch_precios_mensuales(
             threads=True,
         )
     except Exception as e:
-        raise ProveedorPreciosError(
-            f"Error descargando precios mensuales de {tickers}: {e}"
-        ) from e
+        raise ProveedorPreciosError(f"Error descargando precios mensuales de {tickers}: {e}") from e
 
     if df is None or df.empty or "Close" not in df.columns.get_level_values(0):
-        raise ProveedorPreciosError(
-            f"La descarga de precios mensuales de {tickers} no devolvió datos"
-        )
+        raise ProveedorPreciosError(f"La descarga de precios mensuales de {tickers} no devolvió datos")
 
     cierres = df["Close"]
     if isinstance(cierres, pd.Series):
@@ -384,9 +346,7 @@ def _fetch_precios_mensuales(
             resultado[ticker] = sorted(por_mes.items())
 
     if not hay_datos:
-        raise ProveedorPreciosError(
-            f"La descarga de precios mensuales de {tickers} no trajo ningún cierre"
-        )
+        raise ProveedorPreciosError(f"La descarga de precios mensuales de {tickers} no trajo ningún cierre")
     return resultado
 
 
@@ -472,11 +432,7 @@ async def obtener_fx_batch(monedas: list[str]) -> dict[str, float]:
         *[obtener_fx(m) for m in monedas_unicas],
         return_exceptions=True,
     )
-    return {
-        moneda: fx
-        for moneda, fx in zip(monedas_unicas, resultados)
-        if isinstance(fx, float)
-    }
+    return {moneda: fx for moneda, fx in zip(monedas_unicas, resultados) if isinstance(fx, float)}
 
 
 # ── Public aliases (backwards-compatible API) ─────────────────────────────────

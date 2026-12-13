@@ -155,23 +155,17 @@ class TestLeerCsv:
             leer_csv("a,b\n", None)
 
     def test_cabeceras_repetidas_lanza_error(self):
-        with pytest.raises(
-            ImportacionError, match="^El CSV tiene columnas repetidas: a$"
-        ):
+        with pytest.raises(ImportacionError, match="^El CSV tiene columnas repetidas: a$"):
             leer_csv("a,b,a\n1,2,3\n", ",")
 
     def test_cabecera_vacia_lanza_error(self):
-        with pytest.raises(
-            ImportacionError, match="^El CSV tiene columnas sin nombre en la cabecera$"
-        ):
+        with pytest.raises(ImportacionError, match="^El CSV tiene columnas sin nombre en la cabecera$"):
             leer_csv("a,,c\n1,2,3\n", ",")
 
     def test_maximo_de_filas(self):
         justo = "a\n" + "1\n" * MAX_FILAS
         assert len(leer_csv(justo, ",").filas) == MAX_FILAS
-        with pytest.raises(
-            ImportacionError, match=f"^El CSV supera el máximo de {MAX_FILAS} filas$"
-        ):
+        with pytest.raises(ImportacionError, match=f"^El CSV supera el máximo de {MAX_FILAS} filas$"):
             leer_csv(justo + "1\n", ",")
 
     def test_columna_de_plantilla_ausente_lanza_error(self):
@@ -217,12 +211,8 @@ class TestNormalizarTrading212:
     def test_filas(self):
         deposito, compra, venta, dividendo = normalizar_todo(T212_CSV, T212_CONFIG)
 
-        assert deposito == FilaOmitida(
-            linea=2, motivo='Tipo "Deposit" no es compra ni venta'
-        )
-        assert dividendo == FilaOmitida(
-            linea=5, motivo='Tipo "Dividend (Ordinary)" no es compra ni venta'
-        )
+        assert deposito == FilaOmitida(linea=2, motivo='Tipo "Deposit" no es compra ni venta')
+        assert dividendo == FilaOmitida(linea=5, motivo='Tipo "Dividend (Ordinary)" no es compra ni venta')
         assert compra == FilaNormalizada(
             linea=3,
             tipo="compra",
@@ -272,9 +262,7 @@ class TestNormalizarTradeRepublic:
         # Empty fee and tax columns mean no commission
         assert plan.comision == 0.0
         assert plan.fecha == date(2026, 3, 3)
-        assert interes == FilaOmitida(
-            linea=5, motivo='Tipo "INTEREST_PAYMENT" no es compra ni venta'
-        )
+        assert interes == FilaOmitida(linea=5, motivo='Tipo "INTEREST_PAYMENT" no es compra ni venta')
 
 
 class TestNormalizarGenerico:
@@ -410,6 +398,4 @@ class TestHora:
         assert resultado.hora == hora
 
     def test_fecha_invalida_sigue_omitiendose(self):
-        assert self._fila("2025-13-40 08:00") == FilaOmitida(
-            linea=2, motivo='Fecha "2025-13-40 08:00" no válida'
-        )
+        assert self._fila("2025-13-40 08:00") == FilaOmitida(linea=2, motivo='Fecha "2025-13-40 08:00" no válida')

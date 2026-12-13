@@ -25,11 +25,7 @@ async def resumen_cartera(
 ):
     """Posiciones con rentabilidades calculadas en tiempo real. Valores en EUR y moneda nativa."""
     instrumentos = (
-        db.query(models.Instrumento)
-        .join(models.Movimiento)
-        .filter(models.Movimiento.cartera_id == cartera.id)
-        .distinct()
-        .all()
+        db.query(models.Instrumento).join(models.Movimiento).filter(models.Movimiento.cartera_id == cartera.id).distinct().all()
     )
 
     tickers = [str(i.ticker) for i in instrumentos if i.ticker]
@@ -37,11 +33,7 @@ async def resumen_cartera(
 
     # Fetch precios actuales y tipos de cambio en paralelo
     precios_actuales, fx_rates = await asyncio.gather(
-        (
-            precios.obtener_precios_batch(tickers)
-            if tickers
-            else asyncio.sleep(0, result={})
-        ),
+        (precios.obtener_precios_batch(tickers) if tickers else asyncio.sleep(0, result={})),
         precios.obtener_fx_batch(monedas) if monedas else asyncio.sleep(0, result={}),
     )
 
@@ -66,11 +58,7 @@ async def resumen_cartera(
             plusvalia_realizada_cerradas += posicion_fifo["plusvalia_realizada"]
             continue
 
-        precio_actual = (
-            precios_actuales.get(str(instrumento.ticker))
-            if instrumento.ticker
-            else None
-        )
+        precio_actual = precios_actuales.get(str(instrumento.ticker)) if instrumento.ticker else None
 
         # FX actual: 1.0 para EUR o sin moneda (se trata como EUR). Una moneda
         # extranjera sin tipo de cambio actual queda en None: nunca se asume 1.0
@@ -80,9 +68,7 @@ async def resumen_cartera(
         plusvalias: dict = {}
         precio_actual_eur = None
         if precio_actual is not None and fx is not None:
-            plusvalias = calculos.calcular_plusvalia_latente(
-                posicion_fifo, precio_actual, fx_actual=fx
-            )
+            plusvalias = calculos.calcular_plusvalia_latente(posicion_fifo, precio_actual, fx_actual=fx)
             precio_actual_eur = round(precio_actual / fx, 4)
         elif precio_actual is not None:
             # Sin FX el valor EUR es desconocido (como sin precio): solo se da
@@ -92,8 +78,7 @@ async def resumen_cartera(
             if moneda and moneda.upper() not in monedas_sin_fx:
                 monedas_sin_fx.add(moneda.upper())
                 logger.warning(
-                    "Sin tipo de cambio actual EUR/%s en la cartera %s: las "
-                    "posiciones en %s quedan sin valor en EUR",
+                    "Sin tipo de cambio actual EUR/%s en la cartera %s: las posiciones en %s quedan sin valor en EUR",
                     moneda.upper(),
                     cartera.id,
                     moneda.upper(),
@@ -121,15 +106,9 @@ async def resumen_cartera(
             )
         )
 
-    resumen = calculos.calcular_resumen_cartera(
-        [p.model_dump() for p in posiciones_out]
-    )
-    resumen["plusvalia_realizada"] = round(
-        resumen["plusvalia_realizada"] + plusvalia_realizada_cerradas, 2
-    )
-    resumen["plusvalia_total"] = round(
-        resumen["plusvalia_latente"] + resumen["plusvalia_realizada"], 2
-    )
+    resumen = calculos.calcular_resumen_cartera([p.model_dump() for p in posiciones_out])
+    resumen["plusvalia_realizada"] = round(resumen["plusvalia_realizada"] + plusvalia_realizada_cerradas, 2)
+    resumen["plusvalia_total"] = round(resumen["plusvalia_latente"] + resumen["plusvalia_realizada"], 2)
 
     return schemas.ResumenCartera(
         cartera=schemas.CarteraOut.model_validate(cartera),
@@ -162,9 +141,7 @@ async def backfill_fx(
 
     # Agrupar por (moneda, fecha) para minimizar llamadas a yfinance
     # str() narrowing: el query ya filtra moneda.isnot(None), pero mypy no lo sabe
-    pares_unicos: set[tuple[str, date]] = {
-        (str(mov.instrumento.moneda), mov.fecha) for mov in movimientos
-    }
+    pares_unicos: set[tuple[str, date]] = {(str(mov.instrumento.moneda), mov.fecha) for mov in movimientos}
 
     fx_cache: dict[tuple, float | None] = {}
     for moneda, fecha in pares_unicos:
@@ -214,22 +191,10 @@ async def analisis_cartera(
         )
 
     return schemas.AnalisisCartera(
-        por_sector=[
-            schemas.GrupoAnalisis(**g)
-            for g in calculos.agrupar_por_campo(posiciones_enriquecidas, "sector")
-        ],
-        por_pais=[
-            schemas.GrupoAnalisis(**g)
-            for g in calculos.agrupar_por_campo(posiciones_enriquecidas, "pais")
-        ],
-        por_tipo=[
-            schemas.GrupoAnalisis(**g)
-            for g in calculos.agrupar_por_campo(posiciones_enriquecidas, "tipo")
-        ],
-        por_moneda=[
-            schemas.GrupoAnalisis(**g)
-            for g in calculos.agrupar_por_campo(posiciones_enriquecidas, "moneda")
-        ],
+        por_sector=[schemas.GrupoAnalisis(**g) for g in calculos.agrupar_por_campo(posiciones_enriquecidas, "sector")],
+        por_pais=[schemas.GrupoAnalisis(**g) for g in calculos.agrupar_por_campo(posiciones_enriquecidas, "pais")],
+        por_tipo=[schemas.GrupoAnalisis(**g) for g in calculos.agrupar_por_campo(posiciones_enriquecidas, "tipo")],
+        por_moneda=[schemas.GrupoAnalisis(**g) for g in calculos.agrupar_por_campo(posiciones_enriquecidas, "moneda")],
     )
 
 
@@ -256,53 +221,26 @@ async def rentabilidad_periodo(
     fecha_inicio = calculos.fecha_inicio_periodo(periodo, hoy)
 
     instrumentos = (
-        db.query(models.Instrumento)
-        .join(models.Movimiento)
-        .filter(models.Movimiento.cartera_id == cartera.id)
-        .distinct()
-        .all()
+        db.query(models.Instrumento).join(models.Movimiento).filter(models.Movimiento.cartera_id == cartera.id).distinct().all()
     )
 
     tickers = [str(i.ticker) for i in instrumentos if i.ticker]
-    monedas_unicas = {
-        i.moneda.upper() for i in instrumentos if i.moneda and i.moneda.upper() != "EUR"
-    }
+    monedas_unicas = {i.moneda.upper() for i in instrumentos if i.moneda and i.moneda.upper() != "EUR"}
 
-    precios_actuales, precios_inicio, fx_actual_rates, fx_inicio_resultados = (
-        await asyncio.gather(
-            (
-                precios.obtener_precios_batch(tickers)
-                if tickers
-                else asyncio.sleep(0, result={})
-            ),
-            (
-                precios.obtener_precios_by_date_batch(tickers, fecha_inicio)
-                if tickers
-                else asyncio.sleep(0, result={})
-            ),
-            (
-                precios.obtener_fx_batch(list(monedas_unicas))
-                if monedas_unicas
-                else asyncio.sleep(0, result={})
-            ),
-            (
-                asyncio.gather(
-                    *[
-                        precios.obtener_fx_by_date(m, fecha_inicio)
-                        for m in monedas_unicas
-                    ],
-                    return_exceptions=True,
-                )
-                if monedas_unicas
-                else asyncio.sleep(0, result=[])
-            ),
-        )
+    precios_actuales, precios_inicio, fx_actual_rates, fx_inicio_resultados = await asyncio.gather(
+        (precios.obtener_precios_batch(tickers) if tickers else asyncio.sleep(0, result={})),
+        (precios.obtener_precios_by_date_batch(tickers, fecha_inicio) if tickers else asyncio.sleep(0, result={})),
+        (precios.obtener_fx_batch(list(monedas_unicas)) if monedas_unicas else asyncio.sleep(0, result={})),
+        (
+            asyncio.gather(
+                *[precios.obtener_fx_by_date(m, fecha_inicio) for m in monedas_unicas],
+                return_exceptions=True,
+            )
+            if monedas_unicas
+            else asyncio.sleep(0, result=[])
+        ),
     )
-    fx_inicio_rates = {
-        moneda: fx
-        for moneda, fx in zip(monedas_unicas, fx_inicio_resultados)
-        if isinstance(fx, float)
-    }  # noqa: B905
+    fx_inicio_rates = {moneda: fx for moneda, fx in zip(monedas_unicas, fx_inicio_resultados) if isinstance(fx, float)}  # noqa: B905
 
     posiciones_out = []
     tickers_sin_dato = []
@@ -327,39 +265,19 @@ async def rentabilidad_periodo(
 
         # Igual que en resumen_cartera: sin tipo de cambio actual el precio en
         # EUR es desconocido (None), nunca se asume 1.0
-        fx_actual = (
-            fx_actual_rates.get(moneda.upper())
-            if moneda and moneda.upper() != "EUR"
-            else 1.0
-        )
-        precio_actual_nativo = (
-            precios_actuales.get(str(instrumento.ticker))
-            if instrumento.ticker
-            else None
-        )
+        fx_actual = fx_actual_rates.get(moneda.upper()) if moneda and moneda.upper() != "EUR" else 1.0
+        precio_actual_nativo = precios_actuales.get(str(instrumento.ticker)) if instrumento.ticker else None
         precio_actual_eur = (
-            round(precio_actual_nativo / fx_actual, 4)
-            if precio_actual_nativo is not None and fx_actual is not None
-            else None
+            round(precio_actual_nativo / fx_actual, 4) if precio_actual_nativo is not None and fx_actual is not None else None
         )
 
-        fx_inicio = (
-            fx_inicio_rates.get(moneda.upper())
-            if moneda and moneda.upper() != "EUR"
-            else 1.0
-        )
-        precio_inicio_nativo = (
-            precios_inicio.get(str(instrumento.ticker)) if instrumento.ticker else None
-        )
+        fx_inicio = fx_inicio_rates.get(moneda.upper()) if moneda and moneda.upper() != "EUR" else 1.0
+        precio_inicio_nativo = precios_inicio.get(str(instrumento.ticker)) if instrumento.ticker else None
         precio_inicio_eur = (
-            round(precio_inicio_nativo / fx_inicio, 4)
-            if precio_inicio_nativo is not None and fx_inicio is not None
-            else None
+            round(precio_inicio_nativo / fx_inicio, 4) if precio_inicio_nativo is not None and fx_inicio is not None else None
         )
 
-        resultado = calculos.calcular_rentabilidad_periodo(
-            movs, fecha_inicio, precio_inicio_eur, precio_actual_eur
-        )
+        resultado = calculos.calcular_rentabilidad_periodo(movs, fecha_inicio, precio_inicio_eur, precio_actual_eur)
         if resultado is None:
             tickers_sin_dato.append(instrumento.ticker or instrumento.isin)
             continue
@@ -378,9 +296,7 @@ async def rentabilidad_periodo(
             )
         )
 
-    resumen = calculos.calcular_resumen_cartera(
-        [p.model_dump() for p in posiciones_out]
-    )
+    resumen = calculos.calcular_resumen_cartera([p.model_dump() for p in posiciones_out])
 
     return schemas.RentabilidadCartera(
         periodo=periodo,
@@ -403,9 +319,7 @@ async def rentabilidad_periodo(
 )
 async def frontera_eficiente(
     anios: int = Query(5, ge=1, le=20, description="Años de histórico mensual"),
-    puntos: int = Query(
-        markowitz.N_PUNTOS_FRONTERA, ge=2, le=100, description="Puntos de la frontera"
-    ),
+    puntos: int = Query(markowitz.N_PUNTOS_FRONTERA, ge=2, le=100, description="Puntos de la frontera"),
     cartera: models.Cartera = Depends(get_owned_cartera),
     db: Session = Depends(get_db),
 ):
@@ -428,26 +342,18 @@ async def frontera_eficiente(
     for posicion in resumen.posiciones:
         instrumento = posicion.instrumento
         if not instrumento.ticker:
-            excluidos.append(
-                schemas.ActivoExcluido(ticker=instrumento.isin, motivo="sin_ticker")
-            )
+            excluidos.append(schemas.ActivoExcluido(ticker=instrumento.isin, motivo="sin_ticker"))
         elif motivo := _motivo_sin_valor_eur(posicion):
-            excluidos.append(
-                schemas.ActivoExcluido(ticker=instrumento.ticker, motivo=motivo)
-            )
+            excluidos.append(schemas.ActivoExcluido(ticker=instrumento.ticker, motivo=motivo))
         else:
-            valor_por_ticker[instrumento.ticker] = (
-                valor_por_ticker.get(instrumento.ticker, 0.0)
-                + posicion.valor_actual_eur
-            )
+            valor_por_ticker[instrumento.ticker] = valor_por_ticker.get(instrumento.ticker, 0.0) + posicion.valor_actual_eur
 
     if len(valor_por_ticker) < 2:
         # Sin dos activos valorados no tiene sentido consultar el histórico
         raise HTTPException(
             status_code=400,
             detail=_detalle_datos_insuficientes(
-                "Se necesitan al menos 2 posiciones abiertas con ticker y precio "
-                f"actual (hay {len(valor_por_ticker)}).",
+                f"Se necesitan al menos 2 posiciones abiertas con ticker y precio actual (hay {len(valor_por_ticker)}).",
                 excluidos,
             ),
         )
@@ -456,22 +362,16 @@ async def frontera_eficiente(
     # Desde el mes equivalente de hace `anios` años: anios*12 rentabilidades
     fecha_inicio = date(fecha_fin.year - anios, fecha_fin.month, 1)
     try:
-        series = await precios.obtener_precios_mensuales_batch(
-            list(valor_por_ticker), fecha_inicio, fecha_fin
-        )
+        series = await precios.obtener_precios_mensuales_batch(list(valor_por_ticker), fecha_inicio, fecha_fin)
     except precios.ProveedorPreciosError as e:
         logger.warning(
-            "Fallo del proveedor de precios en la frontera eficiente de la "
-            "cartera %s: %s",
+            "Fallo del proveedor de precios en la frontera eficiente de la cartera %s: %s",
             cartera.id,
             e,
         )
         raise HTTPException(
             status_code=503,
-            detail=(
-                "No se pudieron obtener los precios históricos del proveedor de "
-                "precios. Inténtalo de nuevo más tarde."
-            ),
+            detail=("No se pudieron obtener los precios históricos del proveedor de precios. Inténtalo de nuevo más tarde."),
         ) from e
 
     # Un activo con histórico corto (salida a bolsa reciente) se excluye antes
@@ -479,23 +379,15 @@ async def frontera_eficiente(
     suficientes, cortos = markowitz.separar_historicos_cortos(series)
     for ticker in valor_por_ticker:
         if ticker in cortos:
-            excluidos.append(
-                schemas.ActivoExcluido(ticker=ticker, motivo="historico_insuficiente")
-            )
+            excluidos.append(schemas.ActivoExcluido(ticker=ticker, motivo="historico_insuficiente"))
         elif ticker not in suficientes:
-            excluidos.append(
-                schemas.ActivoExcluido(ticker=ticker, motivo="sin_historico")
-            )
+            excluidos.append(schemas.ActivoExcluido(ticker=ticker, motivo="sin_historico"))
 
     try:
         # SLSQP es CPU intensivo: se ejecuta en un hilo para no bloquear el event loop
-        resultado = await run_in_threadpool(
-            _calcular_frontera, suficientes, valor_por_ticker, puntos
-        )
+        resultado = await run_in_threadpool(_calcular_frontera, suficientes, valor_por_ticker, puntos)
     except markowitz.DatosInsuficientesError as e:
-        raise HTTPException(
-            status_code=400, detail=_detalle_datos_insuficientes(str(e), excluidos)
-        ) from e
+        raise HTTPException(status_code=400, detail=_detalle_datos_insuficientes(str(e), excluidos)) from e
 
     estadisticas = resultado.estadisticas
     frontera = resultado.frontera
@@ -560,12 +452,8 @@ def _calcular_frontera(
     rentabilidades = markowitz.calcular_rentabilidades_mensuales(series)
     estadisticas = markowitz.calcular_estadisticas_desde_rentabilidades(rentabilidades)
     frontera = markowitz.calcular_frontera_eficiente(estadisticas, n_puntos=puntos)
-    actual = markowitz.evaluar_cartera(
-        estadisticas, {t: valor_por_ticker[t] for t in estadisticas.tickers}
-    )
-    fechas_precios, matriz_precios = markowitz.alinear_precios_mensuales(
-        series, rentabilidades
-    )
+    actual = markowitz.evaluar_cartera(estadisticas, {t: valor_por_ticker[t] for t in estadisticas.tickers})
+    fechas_precios, matriz_precios = markowitz.alinear_precios_mensuales(series, rentabilidades)
     return _ResultadoFrontera(
         rentabilidades=rentabilidades,
         fechas_precios=fechas_precios,
@@ -573,9 +461,7 @@ def _calcular_frontera(
         estadisticas=estadisticas,
         frontera=frontera,
         actual=actual,
-        rentabilidades_actual=markowitz.rentabilidades_cartera(
-            rentabilidades, actual.pesos
-        ),
+        rentabilidades_actual=markowitz.rentabilidades_cartera(rentabilidades, actual.pesos),
     )
 
 
@@ -588,9 +474,7 @@ def _punto_cartera_out(punto: markowitz.PuntoCartera) -> schemas.PuntoCarteraOut
     )
 
 
-def _detalle_calculo_out(
-    resultado: _ResultadoFrontera, valor_por_ticker: dict[str, float]
-) -> schemas.DetalleCalculoFrontera:
+def _detalle_calculo_out(resultado: _ResultadoFrontera, valor_por_ticker: dict[str, float]) -> schemas.DetalleCalculoFrontera:
     estadisticas = resultado.estadisticas
     return schemas.DetalleCalculoFrontera(
         datos=schemas.DatosEntradaFrontera(
@@ -611,13 +495,9 @@ def _detalle_calculo_out(
     )
 
 
-def _detalle_datos_insuficientes(
-    motivo: str, excluidos: list[schemas.ActivoExcluido]
-) -> str:
+def _detalle_datos_insuficientes(motivo: str, excluidos: list[schemas.ActivoExcluido]) -> str:
     detalle = f"No hay datos suficientes para calcular la frontera eficiente. {motivo}"
     if excluidos:
-        detalle += " Excluidos: " + ", ".join(
-            f"{e.ticker} ({e.motivo})" for e in excluidos
-        )
+        detalle += " Excluidos: " + ", ".join(f"{e.ticker} ({e.motivo})" for e in excluidos)
         detalle += "."
     return detalle

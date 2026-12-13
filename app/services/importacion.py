@@ -109,18 +109,13 @@ def _validar_cabecera(registro: list[str]) -> list[str]:
         raise ImportacionError("El CSV tiene columnas sin nombre en la cabecera")
     repetidas = sorted({c for c in columnas if columnas.count(c) > 1})
     if repetidas:
-        raise ImportacionError(
-            f"El CSV tiene columnas repetidas: {', '.join(repetidas)}"
-        )
+        raise ImportacionError(f"El CSV tiene columnas repetidas: {', '.join(repetidas)}")
     return columnas
 
 
 def _mensaje_error_csv(error: csv.Error) -> str:
     if "field larger than field limit" in str(error):
-        return (
-            "El CSV no se puede leer: tiene un campo demasiado largo "
-            "o una comilla sin cerrar"
-        )
+        return "El CSV no se puede leer: tiene un campo demasiado largo o una comilla sin cerrar"
     return f"El CSV no se puede leer: {error}"
 
 
@@ -143,10 +138,7 @@ def leer_csv(contenido: str, delimitador: str | None) -> TablaCsv:
                 continue
             if len(filas) == MAX_FILAS:
                 raise ImportacionError(f"El CSV supera el máximo de {MAX_FILAS} filas")
-            valores = {
-                col: registro[i].strip() if i < len(registro) else ""
-                for i, col in enumerate(columnas)
-            }
+            valores = {col: registro[i].strip() if i < len(registro) else "" for i, col in enumerate(columnas)}
             filas.append(FilaCsv(linea=reader.line_num, valores=valores))
     except csv.Error as error:
         raise ImportacionError(_mensaje_error_csv(error)) from None
@@ -167,9 +159,7 @@ def inspeccionar(contenido: str, delimitador: str | None) -> dict:
     return {
         "delimitador": tabla.delimitador,
         "columnas": tabla.columnas,
-        "filas_muestra": [
-            [f.valores[c] for c in tabla.columnas] for f in tabla.filas[:FILAS_MUESTRA]
-        ],
+        "filas_muestra": [[f.valores[c] for c in tabla.columnas] for f in tabla.filas[:FILAS_MUESTRA]],
         "valores_distintos": distintos,
     }
 
@@ -189,9 +179,7 @@ def validar_columnas(tabla: TablaCsv, config: PlantillaConfig) -> None:
     ]
     for col in usadas:
         if col is not None and col not in tabla.columnas:
-            raise ImportacionError(
-                f"La columna '{col}' de la plantilla no existe en el CSV"
-            )
+            raise ImportacionError(f"La columna '{col}' de la plantilla no existe en el CSV")
 
 
 # ── Normalization ────────────────────────────────────────────────────────────
@@ -309,9 +297,7 @@ def _tipo_cambio(fila: FilaCsv, config: PlantillaConfig) -> float | None:
     return 1 / tipo_cambio if config.invertir_tipo_cambio else tipo_cambio
 
 
-def normalizar_fila(
-    fila: FilaCsv, config: PlantillaConfig
-) -> FilaNormalizada | FilaOmitida:
+def normalizar_fila(fila: FilaCsv, config: PlantillaConfig) -> FilaNormalizada | FilaOmitida:
     """Map one row to a movement, or explain why it is skipped.
 
     The type is checked first, so dividends or deposits without an ISIN are
@@ -330,9 +316,7 @@ def normalizar_fila(
             isin=isin,
             fecha=fecha,
             hora=hora,
-            cantidad=_positivo(
-                v[c.cantidad], sep, f'Cantidad "{v[c.cantidad]}" no válida'
-            ),
+            cantidad=_positivo(v[c.cantidad], sep, f'Cantidad "{v[c.cantidad]}" no válida'),
             precio=_positivo(v[c.precio], sep, f'Precio "{v[c.precio]}" no válido'),
             comision=_comision(fila, config),
             tipo_cambio=_tipo_cambio(fila, config),
@@ -342,9 +326,7 @@ def normalizar_fila(
         return FilaOmitida(linea=fila.linea, motivo=str(omitir))
 
 
-def leer_y_normalizar(
-    contenido: str, config: PlantillaConfig
-) -> list[FilaNormalizada | FilaOmitida]:
+def leer_y_normalizar(contenido: str, config: PlantillaConfig) -> list[FilaNormalizada | FilaOmitida]:
     """Read the file with the template and normalize every data row."""
     tabla = leer_csv(contenido, config.delimitador)
     validar_columnas(tabla, config)
@@ -404,9 +386,7 @@ def _posicion_disponible(movimientos: list) -> float:
     return float(posicion["cantidad_actual"])
 
 
-def _motivo_referencia(
-    fila: FilaNormalizada, vistas: set[str], existentes: set[str]
-) -> str | None:
+def _motivo_referencia(fila: FilaNormalizada, vistas: set[str], existentes: set[str]) -> str | None:
     """Duplicate-ID reason; records the row's ID as seen."""
     if not fila.referencia:
         return None
@@ -419,9 +399,7 @@ def _motivo_referencia(
     return motivo
 
 
-async def _enriquecer_una_vez(
-    isin: str, enriquecidos: dict[str, dict | None], enriquecer: Enriquecedor
-) -> dict | None:
+async def _enriquecer_una_vez(isin: str, enriquecidos: dict[str, dict | None], enriquecer: Enriquecedor) -> dict | None:
     if isin not in enriquecidos:
         try:
             enriquecidos[isin] = await enriquecer(isin)
@@ -450,10 +428,7 @@ def _comprobar_venta(fila: FilaNormalizada, movimientos: list) -> str | None:
         calcular_posicion_fifo(cast(list[Movimiento], [*movimientos, venta]))
     except VentaInvalidaError:
         disponible = _posicion_disponible(movimientos)
-        return (
-            f"Venta de {formatear_cantidad(fila.cantidad)} supera la "
-            f"posición disponible ({formatear_cantidad(disponible)})"
-        )
+        return f"Venta de {formatear_cantidad(fila.cantidad)} supera la posición disponible ({formatear_cantidad(disponible)})"
     return None
 
 
@@ -491,9 +466,7 @@ async def planificar(
     normalizadas: list[FilaNormalizada] = []
     for resultado in resultados:
         if isinstance(resultado, FilaOmitida):
-            planes[resultado.linea] = FilaPlan(
-                resultado.linea, "omitir", resultado.motivo, None, None
-            )
+            planes[resultado.linea] = FilaPlan(resultado.linea, "omitir", resultado.motivo, None, None)
         else:
             normalizadas.append(resultado)
 
