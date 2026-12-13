@@ -889,9 +889,7 @@ class TestInstrumentos:
             ("delete", "/instrumentos/1", None),
         ],
     )
-    def test_instrumentos_requiere_sesion(
-        self, client, db_session, method, path, json_body
-    ):
+    def test_instrumentos_requiere_sesion(self, client, db_session, method, path, json_body):
         db_session.add(models.Instrumento(id=1, isin="US0378331005", nombre="Apple"))
         db_session.commit()
         kwargs = {"json": json_body} if json_body is not None else {}
