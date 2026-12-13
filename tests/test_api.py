@@ -864,8 +864,6 @@ class TestInstrumentos:
                 },
             ).json()
         instrumento_id = mov["instrumento"]["id"]
-        # /instrumentos is not cartera-scoped and stays unauthenticated per
-        # design/tasks scope — Phase 3 only covers carteras/movimientos/posiciones.
         r = auth_client.patch(
             f"{BASE}/instrumentos/{instrumento_id}",
             json={
@@ -878,9 +876,40 @@ class TestInstrumentos:
         assert data["sector"] == "Consumo Básico"
         assert data["pais"] == "Canadá"
 
-    def test_patch_instrumento_inexistente(self, client):
-        r = client.patch(f"{BASE}/instrumentos/9999", json={"sector": "X"})
+    def test_patch_instrumento_inexistente(self, auth_client):
+        r = auth_client.patch(f"{BASE}/instrumentos/9999", json={"sector": "X"})
         assert r.status_code == 404
+
+    @pytest.mark.parametrize(
+        ("method", "path", "json_body"),
+        [
+            ("get", "/instrumentos", None),
+            ("get", "/instrumentos/autodescubrir/US0378331005", None),
+            ("patch", "/instrumentos/1", {"sector": "X"}),
+            ("delete", "/instrumentos/1", None),
+        ],
+    )
+    def test_instrumentos_requiere_sesion(
+        self, client, db_session, method, path, json_body
+    ):
+        db_session.add(models.Instrumento(id=1, isin="US0378331005", nombre="Apple"))
+        db_session.commit()
+        kwargs = {"json": json_body} if json_body is not None else {}
+        with mock_precios():
+            r = getattr(client, method)(f"{BASE}{path}", **kwargs)
+        assert r.status_code == 401
+        assert r.json() == {"detail": "Not authenticated"}
+        db_session.expire_all()
+        instrumento = db_session.get(models.Instrumento, 1)
+        assert instrumento is not None
+        assert instrumento.sector is None
+
+    def test_borrado_masivo_de_instrumentos_no_existe(self, auth_client, db_session):
+        db_session.add(models.Instrumento(id=1, isin="US0378331005", nombre="Apple"))
+        db_session.commit()
+        r = auth_client.delete(f"{BASE}/instrumentos")
+        assert r.status_code == 405
+        assert len(auth_client.get(f"{BASE}/instrumentos").json()) == 1
 
     def test_listar_instrumentos(self, auth_client):
         cartera_id = auth_client.post(f"{BASE}/carteras", json={"nombre": "Test"}).json()["id"]

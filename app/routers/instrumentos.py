@@ -2,10 +2,15 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app import models, schemas
+from app.auth.security import get_current_user
 from app.database import get_db
 from app.services import precios
 
-router = APIRouter(prefix="/instrumentos", tags=["Instrumentos"])
+router = APIRouter(
+    prefix="/instrumentos",
+    tags=["Instrumentos"],
+    dependencies=[Depends(get_current_user)],
+)
 
 
 @router.get("/autodescubrir/{isin}", response_model=schemas.InstrumentoOut)
@@ -59,13 +64,6 @@ def actualizar_instrumento(
     db.commit()
     db.refresh(instrumento)
     return instrumento
-
-
-@router.delete("")
-def eliminar_todos_instrumentos(db: Session = Depends(get_db)):
-    db.query(models.Instrumento).delete()
-    db.commit()
-    return {"ok": True}
 
 
 @router.delete("/{instrumento_id}")
