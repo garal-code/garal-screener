@@ -32,9 +32,9 @@ jobs:
   #   src/auth.py          45      8    82%   23-31, 67
   #   src/models.py        30      0   100%
   #
-  # El job corre DOS VECES en paralelo (Python 3.11 y 3.12) para detectar
-  # incompatibilidades entre versiones. Si solo usas una versión, puedes
-  # eliminar la matrix y dejar solo python-version: ["3.12"].
+  # El job corre para cada versión de Python en la matriz (actualmente
+  # solo 3.12). Si en el futuro necesitas soportar varias versiones,
+  # añádelas a la lista para detectar incompatibilidades entre ellas.
   #
   # Archivos que necesita tu repo:
   #   - requirements.txt       (dependencias de producción)
@@ -88,27 +88,21 @@ jobs:
   # solo reporta. Si algo no cumple el estándar, el job falla y ves
   # exactamente qué línea y por qué.
   #
-  # Tres herramientas con responsabilidades distintas:
+  # Una sola herramienta (Ruff), dos comandos con responsabilidades
+  # distintas:
   #
-  # RUFF — el linter principal. Busca errores reales y de estilo:
+  # RUFF CHECK — el linter. Busca errores reales y de estilo, incluyendo
+  # el orden de imports (regla I, equivalente a isort):
   #   - Variables definidas pero nunca usadas
-  #   - Imports que no existen o no se usan
+  #   - Imports que no existen, no se usan, o están desordenados
   #   - Comparaciones que siempre son verdaderas o falsas
   #   - Patrones de código peligrosos o poco claros
-  #   Es el sustituto moderno de flake8 + pylint, mucho más rápido.
+  #   Es el sustituto moderno de flake8 + pylint + isort, mucho más rápido.
   #
-  # BLACK — el formateador. No opina sobre lógica, solo sobre formato:
-  #   indentación, longitud de líneas, comillas, espacios. El flag
-  #   --check no modifica nada, solo falla si el código no está
-  #   formateado como Black esperaría. La idea es que todos usen Black
-  #   localmente (via IDE o `black .`) y nunca haya discusiones de
-  #   estilo en PRs.
-  #
-  # ISORT — ordena los imports por convención:
-  #   1º librería estándar de Python (os, sys, json...)
-  #   2º librerías externas (requests, fastapi, django...)
-  #   3º imports de tu propio código
-  #   También solo chequea, no modifica.
+  # RUFF FORMAT --check — el formateador (equivalente a Black). No opina
+  # sobre lógica, solo sobre formato: indentación, longitud de líneas,
+  # comillas, espacios. Con --check no modifica nada, solo falla si el
+  # código no está formateado como Ruff esperaría.
   #
   # Este job está separado de tests porque son fallos de naturaleza
   # diferente. Un error de lint no significa que el código esté roto,
@@ -126,21 +120,24 @@ jobs:
           python-version: "3.12"
           cache: "pip"
 
-      - name: Install linting tools
-        run: pip install ruff black
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install -r requirements-dev.txt
 
       - name: Ruff (linter + unused imports + complejidad)
         id: ruff
         continue-on-error: true
         run: ruff check . --output-format=github
 
-      - name: Black (formato)
-        id: black
+      - name: Ruff (formato)
+        id: ruff-format
         continue-on-error: true
-        run: black --check --diff .
+        run: ruff format --check .
 
       - name: Fail if any check failed
-        if: steps.ruff.outcome == 'failure' || steps.black.outcome == 'failure'
+        if: steps.ruff.outcome == 'failure' || steps.ruff-format.outcome == 'failure'
         run: |
           echo "❌ One or more checks failed. See details above."
           exit 1
@@ -176,10 +173,11 @@ jobs:
           python-version: "3.12"
           cache: "pip"
 
-      - name: Install dependencies + mypy
+      - name: Install dependencies
         run: |
+          python -m pip install --upgrade pip
           pip install -r requirements.txt
-          pip install mypy
+          pip install -r requirements-dev.txt
 
       - name: Run mypy
         run: mypy . --ignore-missing-imports --no-error-summary
@@ -223,8 +221,11 @@ jobs:
           python-version: "3.12"
           cache: "pip"
 
-      - name: Install security tools
-        run: pip install bandit safety pip-audit
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install -r requirements-dev.txt
 
       - name: Bandit (code vulnerabilities)
         run: |
