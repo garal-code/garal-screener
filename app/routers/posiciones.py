@@ -1,8 +1,8 @@
 import asyncio
 import logging
 import math
-from dataclasses import dataclass
-from datetime import date
+from dataclasses import asdict, dataclass
+from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.concurrency import run_in_threadpool
@@ -12,6 +12,7 @@ from app import models, schemas
 from app.auth.security import get_owned_cartera
 from app.database import get_db
 from app.services import calculos, markowitz, precios
+from app.services.evolucion import calcular_evolucion_cartera
 
 logger = logging.getLogger(__name__)
 
@@ -195,6 +196,72 @@ async def analisis_cartera(
         por_pais=[schemas.GrupoAnalisis(**g) for g in calculos.agrupar_por_campo(posiciones_enriquecidas, "pais")],
         por_tipo=[schemas.GrupoAnalisis(**g) for g in calculos.agrupar_por_campo(posiciones_enriquecidas, "tipo")],
         por_moneda=[schemas.GrupoAnalisis(**g) for g in calculos.agrupar_por_campo(posiciones_enriquecidas, "moneda")],
+    )
+
+
+# Días que se descargan antes del inicio para encontrar el último cierre previo
+DIAS_MARGEN_PUNTO_BASE = 7
+
+
+@router.get("/{cartera_id}/evolucion", response_model=schemas.EvolucionCartera)
+async def evolucion_cartera(
+    periodo: str | None = None,
+    cartera: models.Cartera = Depends(get_owned_cartera),
+    db: Session = Depends(get_db),
+):
+    """
+    Evolución diaria de la cartera: valor en EUR y rentabilidad ponderada por
+    tiempo (TWR), calculadas al vuelo con los cierres diarios de yfinance.
+
+    Sin `periodo` la serie empieza en el primer movimiento ("total").
+    """
+    if periodo is not None and periodo not in calculos.PERIODOS_VALIDOS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"periodo inválido, usa uno de: {sorted(calculos.PERIODOS_VALIDOS)}",
+        )
+
+    hoy = date.today()
+    movimientos = (
+        db.query(models.Movimiento)
+        .filter(models.Movimiento.cartera_id == cartera.id)
+        .order_by(models.Movimiento.fecha, models.Movimiento.id)
+        .all()
+    )
+    if not movimientos:
+        return schemas.EvolucionCartera(
+            cartera_id=cartera.id, periodo=periodo, fecha_inicio=hoy, fecha_fin=hoy, puntos=[], tickers_sin_dato=[]
+        )
+
+    fecha_inicio = calculos.fecha_inicio_periodo(periodo, hoy) if periodo else movimientos[0].fecha
+    fecha_descarga = fecha_inicio - timedelta(days=DIAS_MARGEN_PUNTO_BASE)
+    instrumentos = list({m.instrumento.isin: m.instrumento for m in movimientos}.values())
+    tickers = [str(i.ticker) for i in instrumentos if i.ticker]
+    monedas = [i.moneda for i in instrumentos if i.moneda and i.moneda.upper() != "EUR"]
+
+    try:
+        cierres_por_ticker = await precios.obtener_precios_diarios_batch(tickers, fecha_descarga, hoy) if tickers else {}
+    except precios.ProveedorPreciosError as e:
+        logger.warning("Fallo del proveedor de precios en la evolución de la cartera %s: %s", cartera.id, e)
+        raise HTTPException(
+            status_code=503,
+            detail="No se pudieron obtener los precios históricos del proveedor de precios. Inténtalo de nuevo más tarde.",
+        ) from e
+    try:
+        tipo_cambio_por_moneda = await precios.obtener_fx_diario_batch(monedas, fecha_descarga, hoy) if monedas else {}
+    except precios.ProveedorPreciosError as e:
+        # Sin tipos de cambio esos instrumentos se excluyen (nunca se supone 1)
+        logger.warning("Sin tipos de cambio diarios en la evolución de la cartera %s: %s", cartera.id, e)
+        tipo_cambio_por_moneda = {}
+
+    evolucion = calcular_evolucion_cartera(movimientos, cierres_por_ticker, tipo_cambio_por_moneda, fecha_inicio, hoy)
+    return schemas.EvolucionCartera(
+        cartera_id=cartera.id,
+        periodo=periodo,
+        fecha_inicio=fecha_inicio,
+        fecha_fin=hoy,
+        puntos=[schemas.PuntoEvolucion(**asdict(punto)) for punto in evolucion.puntos],
+        tickers_sin_dato=evolucion.tickers_sin_dato,
     )
 
 

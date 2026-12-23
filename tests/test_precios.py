@@ -530,3 +530,73 @@ class TestObtenerPreciosMensualesBatch:
         ):
             with pytest.raises(ProveedorPreciosError):
                 await obtener_precios_mensuales_batch(["AAPL"], _date(2024, 1, 1), _date(2024, 3, 31))
+
+
+class TestFetchCierresDiarios:
+    FECHAS = ["2024-04-01", "2024-04-02", "2024-04-03"]
+
+    def test_varios_tickers_sin_ajustar_y_nan_descartados(self):
+        from app.services.precios import _fetch_cierres_diarios
+
+        nan = float("nan")
+        df = _df_descarga_multi({"AAPL": [100.0, nan, 102.0], "BAD": [nan, nan, nan]}, self.FECHAS)
+        with patch("yfinance.download", return_value=df) as mock_dl:
+            result = _fetch_cierres_diarios(["AAPL", "BAD"], _date(2024, 4, 1), _date(2024, 4, 3))
+        # Una única descarga diaria con el cierre real (sin ajustar por dividendos)
+        mock_dl.assert_called_once()
+        kwargs = mock_dl.call_args.kwargs
+        assert kwargs["interval"] == "1d"
+        assert kwargs["auto_adjust"] is False
+        assert kwargs["start"] == "2024-04-01"
+        assert kwargs["end"] == "2024-04-04"
+        assert result == {"AAPL": [(_date(2024, 4, 1), 100.0), (_date(2024, 4, 3), 102.0)]}
+
+    def test_un_ticker_con_columnas_planas(self):
+        from app.services.precios import _fetch_cierres_diarios
+
+        df = pd.DataFrame({"Close": [10.0, 11.0], "Open": [9.0, 10.5]}, index=pd.to_datetime(self.FECHAS[:2]))
+        with patch("yfinance.download", return_value=df):
+            result = _fetch_cierres_diarios(["SAN.MC"], _date(2024, 4, 1), _date(2024, 4, 2))
+        assert result == {"SAN.MC": [(_date(2024, 4, 1), 10.0), (_date(2024, 4, 2), 11.0)]}
+
+    def test_sin_ningun_cierre_es_fallo_del_proveedor(self):
+        from app.services.precios import _fetch_cierres_diarios
+
+        nan = float("nan")
+        df = _df_descarga_multi({"AAPL": [nan, nan, nan]}, self.FECHAS)
+        with patch("yfinance.download", return_value=df), pytest.raises(ProveedorPreciosError):
+            _fetch_cierres_diarios(["AAPL"], _date(2024, 4, 1), _date(2024, 4, 3))
+
+    def test_excepcion_de_la_descarga_es_fallo_del_proveedor(self):
+        from app.services.precios import _fetch_cierres_diarios
+
+        with patch("yfinance.download", side_effect=RuntimeError("rate limit")), pytest.raises(ProveedorPreciosError):
+            _fetch_cierres_diarios(["AAPL"], _date(2024, 4, 1), _date(2024, 4, 3))
+
+
+class TestSeriesDiariasBatch:
+    @pytest.mark.asyncio
+    async def test_precios_diarios_deduplica_tickers(self):
+        from app.services import precios
+
+        with patch.object(precios, "_fetch_cierres_diarios", return_value={"AAPL": []}) as mock_fetch:
+            await precios.obtener_precios_diarios_batch(["AAPL", "AAPL", ""], _date(2024, 4, 1), _date(2024, 4, 3))
+        mock_fetch.assert_called_once_with(["AAPL"], _date(2024, 4, 1), _date(2024, 4, 3))
+
+    @pytest.mark.asyncio
+    async def test_precios_diarios_sin_tickers_no_descarga(self):
+        from app.services import precios
+
+        with patch.object(precios, "_fetch_cierres_diarios") as mock_fetch:
+            assert await precios.obtener_precios_diarios_batch([], _date(2024, 4, 1), _date(2024, 4, 3)) == {}
+        mock_fetch.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_fx_diario_usa_pares_eur_y_devuelve_por_moneda(self):
+        from app.services import precios
+
+        serie = [(_date(2024, 4, 1), 1.08)]
+        with patch.object(precios, "_fetch_cierres_diarios", return_value={"EURUSD=X": serie}) as mock_fetch:
+            result = await precios.obtener_fx_diario_batch(["usd", "USD", "EUR"], _date(2024, 4, 1), _date(2024, 4, 3))
+        mock_fetch.assert_called_once_with(["EURUSD=X"], _date(2024, 4, 1), _date(2024, 4, 3))
+        assert result == {"USD": serie}

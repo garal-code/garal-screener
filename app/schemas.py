@@ -314,6 +314,27 @@ class PosicionRentabilidadOut(BaseModel):
     moneda_nativa: str | None = None
 
 
+class PuntoEvolucion(BaseModel):
+    fecha: date
+    valor_eur: float
+    # Dinero que entra (+) o sale (−) ese día por compras y ventas, en EUR
+    flujo_neto_eur: float
+    # Porcentajes TWR (ej. -0.24 = -0.24 %)
+    rentabilidad_diaria_pct: float
+    rentabilidad_acumulada_pct: float
+
+
+class EvolucionCartera(BaseModel):
+    cartera_id: int
+    # None = desde el primer movimiento ("total")
+    periodo: str | None
+    fecha_inicio: date
+    fecha_fin: date
+    puntos: list[PuntoEvolucion]
+    # Instrumentos excluidos por falta de cotización o de tipo de cambio
+    tickers_sin_dato: list[str]
+
+
 class RentabilidadCartera(BaseModel):
     periodo: str
     fecha_inicio: date
