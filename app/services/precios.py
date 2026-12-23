@@ -350,6 +350,84 @@ def _fetch_precios_mensuales(tickers: list[str], fecha_inicio: date, fecha_fin: 
     return resultado
 
 
+async def obtener_precios_diarios_batch(
+    tickers: list[str], fecha_inicio: date, fecha_fin: date
+) -> dict[str, list[tuple[date, float]]]:
+    """
+    Obtiene los cierres diarios reales (sin ajustar por dividendos ni splits)
+    de varios tickers con una única descarga de yfinance.
+
+    Devuelve {ticker: [(fecha, cierre), ...]} ordenado por fecha, en la moneda
+    nativa de cada instrumento. A diferencia de la serie mensual (Markowitz),
+    el cierre no se ajusta: sirve para saber cuánto valía de verdad una
+    posición un día concreto. Los tickers sin datos se omiten; si la descarga
+    falla o no trae ningún cierre lanza ProveedorPreciosError.
+    """
+    tickers_unicos = list(dict.fromkeys(t for t in tickers if t))
+    if not tickers_unicos:
+        return {}
+    loop = asyncio.get_event_loop()
+    return await loop.run_in_executor(None, _fetch_cierres_diarios, tickers_unicos, fecha_inicio, fecha_fin)
+
+
+async def obtener_fx_diario_batch(monedas: list[str], fecha_inicio: date, fecha_fin: date) -> dict[str, list[tuple[date, float]]]:
+    """
+    Obtiene los tipos de cambio diarios EUR→moneda de varias monedas con una
+    única descarga de yfinance.
+
+    Convenio: EURUSD=X → cuántos USD por 1 EUR (ej. 1.085). Devuelve
+    {MONEDA: [(fecha, tipo_cambio), ...]}; EUR nunca se descarga. Las monedas
+    sin datos se omiten; si la descarga falla lanza ProveedorPreciosError.
+    """
+    moneda_por_par = {f"EUR{m}=X": m for m in dict.fromkeys(m.upper() for m in monedas if m) if m != "EUR"}
+    if not moneda_por_par:
+        return {}
+    loop = asyncio.get_event_loop()
+    cierres_por_par = await loop.run_in_executor(None, _fetch_cierres_diarios, list(moneda_por_par), fecha_inicio, fecha_fin)
+    return {moneda_por_par[par]: serie for par, serie in cierres_por_par.items()}
+
+
+def _fetch_cierres_diarios(tickers: list[str], fecha_inicio: date, fecha_fin: date) -> dict[str, list[tuple[date, float]]]:
+    """
+    Descarga (síncrona) los cierres diarios sin ajustar de todos los tickers.
+
+    Igual que la serie mensual, si ningún ticker trae ni un cierre se considera
+    fallo del proveedor y no "sin datos" (yfinance a menudo no lanza excepción).
+    """
+    try:
+        df = yf.download(
+            tickers,
+            start=str(fecha_inicio),
+            end=str(fecha_fin + timedelta(days=1)),
+            interval="1d",
+            auto_adjust=False,
+            progress=False,
+            threads=True,
+        )
+    except Exception as e:
+        raise ProveedorPreciosError(f"Error descargando cierres diarios de {tickers}: {e}") from e
+
+    if df is None or df.empty or "Close" not in df.columns.get_level_values(0):
+        raise ProveedorPreciosError(f"La descarga de cierres diarios de {tickers} no devolvió datos")
+
+    cierres = df["Close"]
+    if isinstance(cierres, pd.Series):
+        # Un solo ticker con columnas planas: la Serie es directamente su cierre
+        cierres = cierres.to_frame(name=tickers[0])
+
+    resultado: dict[str, list[tuple[date, float]]] = {}
+    for ticker in tickers:
+        if ticker not in cierres.columns:
+            continue
+        cierre_por_fecha = {pd.Timestamp(fecha).date(): float(valor) for fecha, valor in cierres[ticker].dropna().items()}
+        if cierre_por_fecha:
+            resultado[ticker] = sorted(cierre_por_fecha.items())
+
+    if not resultado:
+        raise ProveedorPreciosError(f"La descarga de cierres diarios de {tickers} no trajo ningún cierre")
+    return resultado
+
+
 # ── FX rate helpers ───────────────────────────────────────────────────────────
 
 
