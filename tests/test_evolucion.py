@@ -67,7 +67,7 @@ class TestCalcularEvolucionCartera:
         assert resultado.tickers_sin_dato == []
 
     def test_ejemplo_de_los_tres_calculos(self):
-        # S6: ayer 1.700 €, hoy 2.018,18 € con flujo +322 € → −0,24 %
+        # S6: las entradas cuentan desde el inicio del día → (hoy − ayer − flujo) / (ayer + flujo)
         movimientos = [
             _movimiento(APPLE, "compra", LUNES, 8, 210.0, tipo_cambio=1.20),
             _movimiento(SANTANDER, "compra", LUNES, 60, 4.0),
@@ -86,11 +86,11 @@ class TestCalcularEvolucionCartera:
         assert martes.valor_eur == pytest.approx(2018.18)
         # +(2 × 198 / 1,10 + 1) − (10 × 4 − 1) = 361 − 39
         assert martes.flujo_neto_eur == pytest.approx(322.0)
-        # (2.018,18 − 322) / 1.560 − 1
-        assert martes.rentabilidad_diaria_pct == pytest.approx((2018.1818 - 322) / 1560 * 100 - 100, abs=1e-3)
+        # (2.018,18 − 1.560 − 322) / (1.560 + 322)
+        assert martes.rentabilidad_diaria_pct == pytest.approx((2018.1818 - 1560 - 322) / (1560 + 322) * 100, abs=1e-3)
 
     def test_semana_con_compra_y_venta_encadena_la_acumulada(self):
-        # Ejemplo de la semana: +1 %, −2 %, +1 % con una compra y una venta
+        # Semana con una compra y una venta: la compra del martes al cierre diluye su +1 %
         movimientos = [
             _movimiento(SANTANDER, "compra", LUNES, 1000, 10.0),
             _movimiento(SANTANDER, "compra", MARTES, 99.00990099, 10.1),
@@ -101,9 +101,39 @@ class TestCalcularEvolucionCartera:
         resultado = calcular_evolucion_cartera(movimientos, cierres, {}, LUNES, JUEVES)
 
         diarias = [punto.rentabilidad_diaria_pct for punto in resultado.puntos]
-        assert diarias == pytest.approx([0.0, 1.0, -2.0, 1.0], abs=1e-3)
+        martes = 100 / 11000  # (11.100 − 10.000 − 1.000) / (10.000 + 1.000)
+        assert diarias == pytest.approx([0.0, martes * 100, -2.0, 1.0], abs=1e-3)
         acumulada = resultado.puntos[-1].rentabilidad_acumulada_pct
-        assert acumulada == pytest.approx((1.01 * 0.98 * 1.01 - 1) * 100, abs=1e-3)
+        assert acumulada == pytest.approx(((1 + martes) * 0.98 * 1.01 - 1) * 100, abs=1e-3)
+
+    def test_compra_grande_frente_a_la_cartera_nunca_baja_del_menos_100(self):
+        # Caso real (pepe1 en develop): 100 € en cartera y una compra de 1.200 €
+        # pagada por encima del cierre. Con el flujo al final del día salía −200 %.
+        movimientos = [
+            _movimiento(SANTANDER, "compra", LUNES, 10, 10.0),
+            _movimiento(SANTANDER, "compra", MARTES, 100, 12.0),
+        ]
+        cierres = {"SAN.MC": [(LUNES, 10.0), (MARTES, 10.0)]}
+
+        resultado = calcular_evolucion_cartera(movimientos, cierres, {}, LUNES, MARTES)
+
+        martes = resultado.puntos[-1]
+        # (1.100 − 100 − 1.200) / (100 + 1.200)
+        assert martes.rentabilidad_diaria_pct == pytest.approx(-200 / 1300 * 100, abs=1e-3)
+        assert martes.rentabilidad_acumulada_pct == pytest.approx(-200 / 1300 * 100, abs=1e-3)
+
+    def test_recompra_tras_venderlo_todo_cuenta_desde_el_precio_de_compra(self):
+        movimientos = [
+            _movimiento(SANTANDER, "compra", LUNES, 100, 10.0),
+            _movimiento(SANTANDER, "venta", MARTES, 100, 10.0),
+            _movimiento(SANTANDER, "compra", MIERCOLES, 100, 10.0),
+        ]
+        cierres = {"SAN.MC": [(LUNES, 10.0), (MARTES, 10.0), (MIERCOLES, 11.0)]}
+
+        resultado = calcular_evolucion_cartera(movimientos, cierres, {}, LUNES, MIERCOLES)
+
+        # (1.100 − 0 − 1.000) / (0 + 1.000)
+        assert resultado.puntos[-1].rentabilidad_diaria_pct == pytest.approx(10.0)
 
     def test_valor_usa_el_fx_del_dia_y_flujo_sin_tipo_cambio_usa_el_fx_historico(self):
         movimientos = [_movimiento(APPLE, "compra", MARTES, 10, 110.0)]

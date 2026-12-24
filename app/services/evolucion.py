@@ -5,8 +5,13 @@ tiempo (TWR).
 La rentabilidad de cada día descuenta el dinero que entra o sale por compras y
 ventas, para que una aportación no parezca una ganancia:
 
-    rentabilidad diaria = (valor hoy − flujo neto hoy) / valor ayer − 1
+    rentabilidad diaria = (valor hoy − valor ayer − flujo neto hoy) / (valor ayer + entrada hoy)
     rentabilidad acumulada = (1 + r1) × (1 + r2) × … − 1
+
+El dinero que entra (compras) cuenta desde el inicio del día y el que sale
+(ventas) hasta el final: así una compra grande frente a lo que ya había nunca
+da una rentabilidad por debajo del −100 % (con el flujo al final del día, pagar
+una compra por encima del cierre se medía contra el valor de ayer).
 
 Cálculo puro sobre movimientos y series ya descargadas: no consulta la base de
 datos ni el proveedor de precios.
@@ -185,14 +190,16 @@ def _calcular_valores_y_flujos(
 
 
 def _calcular_rentabilidades(dias: list[_ValorYFlujoDelDia]) -> list[PuntoEvolucionCalculado]:
-    """TWR: diaria = (valor − flujo) / valor de ayer − 1; acumulada encadenada."""
+    """TWR: diaria = (valor − valor de ayer − flujo) / (valor de ayer + entrada); acumulada encadenada."""
     puntos: list[PuntoEvolucionCalculado] = []
     factor_acumulado = 1.0
     valor_ayer: float | None = None
     for dia in dias:
         rentabilidad_diaria = 0.0
-        if valor_ayer is not None and round(valor_ayer, 2) > 0:
-            rentabilidad_diaria = (dia.valor_eur - dia.flujo_neto_eur) / valor_ayer - 1
+        if valor_ayer is not None:
+            capital_invertido = valor_ayer + max(dia.flujo_neto_eur, 0.0)
+            if round(capital_invertido, 2) > 0:
+                rentabilidad_diaria = (dia.valor_eur - valor_ayer - dia.flujo_neto_eur) / capital_invertido
         factor_acumulado *= 1 + rentabilidad_diaria
         puntos.append(
             PuntoEvolucionCalculado(
