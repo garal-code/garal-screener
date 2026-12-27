@@ -3,16 +3,38 @@ Fixtures compartidos para los tests de integración.
 Usa SQLite en memoria para aislar completamente cada test.
 """
 
+import os
 from unittest.mock import patch
 
 import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 
-from app.database import get_db
-from app.models import Base
-from main import app
+# The app reads its environment at import time, so it is set before importing
+# `main`. The signing key is generated at runtime: no key is ever committed.
+# Both values are forced so a developer's shell or `.env` never leaks into tests.
+TESTING_JWT_PRIVATE_KEY = Ed25519PrivateKey.generate()
+os.environ["JWT_PRIVATE_KEY"] = TESTING_JWT_PRIVATE_KEY.private_bytes(
+    encoding=serialization.Encoding.PEM,
+    format=serialization.PrivateFormat.PKCS8,
+    encryption_algorithm=serialization.NoEncryption(),
+).decode()
+os.environ["ENV"] = "local"
+
+from fastapi.testclient import TestClient  # noqa: E402
+from sqlalchemy import create_engine  # noqa: E402
+from sqlalchemy.orm import sessionmaker  # noqa: E402
+
+from app.database import get_db  # noqa: E402
+from app.models import Base  # noqa: E402
+from main import app  # noqa: E402
+
+
+@pytest.fixture
+def testing_jwt_public_key() -> Ed25519PublicKey:
+    """Public half of the key the app signs session tokens with during the tests."""
+    return TESTING_JWT_PRIVATE_KEY.public_key()
+
 
 # SQLite en memoria con URI compartida para que todas las conexiones
 # del mismo test vean las mismas tablas (sin esto cada conexión es una DB distinta)

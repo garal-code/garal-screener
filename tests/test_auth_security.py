@@ -7,11 +7,12 @@ from datetime import UTC, datetime, timedelta
 
 import jwt
 import pytest
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from fastapi import HTTPException
 
 from app.auth.security import (
     JWT_ALGORITHM,
-    JWT_SECRET_KEY,
+    JWT_PRIVATE_KEY,
     create_access_token,
     decode_access_token,
     hash_password,
@@ -58,7 +59,7 @@ class TestAccessToken:
             "iat": now - timedelta(hours=2),
             "exp": now - timedelta(hours=1),
         }
-        expired_token = jwt.encode(expired_payload, JWT_SECRET_KEY, algorithm=JWT_ALGORITHM)
+        expired_token = jwt.encode(expired_payload, JWT_PRIVATE_KEY, algorithm=JWT_ALGORITHM)
 
         with pytest.raises(HTTPException) as exc_info:
             decode_access_token(expired_token)
@@ -79,7 +80,7 @@ class TestAccessToken:
 
     def test_decode_token_signed_with_wrong_key_raises_401(self):
         payload = {"sub": "42", "exp": datetime.now(UTC) + timedelta(minutes=5)}
-        wrong_key_token = jwt.encode(payload, "a-completely-different-secret-key", algorithm=JWT_ALGORITHM)
+        wrong_key_token = jwt.encode(payload, Ed25519PrivateKey.generate(), algorithm=JWT_ALGORITHM)
 
         with pytest.raises(HTTPException) as exc_info:
             decode_access_token(wrong_key_token)
@@ -87,7 +88,7 @@ class TestAccessToken:
 
     def test_decode_token_without_sub_claim_raises_401(self):
         payload = {"exp": datetime.now(UTC) + timedelta(minutes=5)}
-        token_without_sub = jwt.encode(payload, JWT_SECRET_KEY, algorithm=JWT_ALGORITHM)
+        token_without_sub = jwt.encode(payload, JWT_PRIVATE_KEY, algorithm=JWT_ALGORITHM)
 
         with pytest.raises(HTTPException) as exc_info:
             decode_access_token(token_without_sub)
@@ -98,7 +99,7 @@ class TestAccessToken:
             "sub": "abc",
             "exp": datetime.now(UTC) + timedelta(minutes=5),
         }
-        token_with_non_numeric_sub = jwt.encode(payload, JWT_SECRET_KEY, algorithm=JWT_ALGORITHM)
+        token_with_non_numeric_sub = jwt.encode(payload, JWT_PRIVATE_KEY, algorithm=JWT_ALGORITHM)
 
         with pytest.raises(HTTPException) as exc_info:
             decode_access_token(token_with_non_numeric_sub)

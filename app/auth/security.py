@@ -5,6 +5,12 @@ password hashes. `app/auth/router.py` (Phase 2) and every cartera-scoped
 router import `get_current_user` / `get_owned_cartera` from here — that
 import direction is why this lives in `app/auth/` instead of
 `app/routers/auth.py` (see design.md "Auth module boundary").
+
+Session tokens are signed with EdDSA (Ed25519). The screener holds the private
+key (`JWT_PRIVATE_KEY`) and is the only service that can mint tokens; it
+verifies its own tokens with the derived public key, and garal-analyst
+verifies them with that public key only. There is no fallback key: the app
+refuses to start without a valid `JWT_PRIVATE_KEY`, in every environment.
 """
 
 import hashlib
@@ -13,6 +19,8 @@ import secrets
 from datetime import UTC, datetime, timedelta
 
 import jwt
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 from fastapi import Cookie, Depends, HTTPException, status
 from passlib.context import CryptContext
 from passlib.exc import UnknownHashError
@@ -21,16 +29,34 @@ from sqlalchemy.orm import Session
 from app import models
 from app.database import get_db
 
-IS_LOCAL_ENV = os.getenv("ENV", "local") == "local"
-_jwt_secret = os.getenv("JWT_SECRET_KEY")
-if _jwt_secret:
-    JWT_SECRET_KEY = _jwt_secret
-elif IS_LOCAL_ENV:
-    JWT_SECRET_KEY = "dev-insecure-secret-change-me-in-production-please"  # noqa: S105
-else:
-    raise RuntimeError("JWT_SECRET_KEY must be set outside local development")
+# Fail closed: only an explicit `ENV=local` relaxes dev-only settings; an unset
+# `ENV` counts as a deployed environment.
+IS_LOCAL_ENV = os.getenv("ENV") == "local"
 
-JWT_ALGORITHM = "HS256"
+
+def load_jwt_private_key(private_key_pem: str | None) -> Ed25519PrivateKey:
+    """Parse the `JWT_PRIVATE_KEY` value (Ed25519, PEM, PKCS8) or refuse to start.
+
+    The error messages never include the value itself.
+    """
+    if not private_key_pem:
+        raise RuntimeError(
+            "JWT_PRIVATE_KEY must be set to an Ed25519 private key in PEM (PKCS8) format; "
+            "generate one with `python scripts/generate_jwt_key_pair.py`"
+        )
+    invalid_private_key_message = "JWT_PRIVATE_KEY is not a valid Ed25519 private key in PEM (PKCS8) format"
+    try:
+        private_key = serialization.load_pem_private_key(private_key_pem.encode(), password=None)
+    except (ValueError, TypeError, UnicodeEncodeError):
+        raise RuntimeError(invalid_private_key_message) from None
+    if not isinstance(private_key, Ed25519PrivateKey):
+        raise RuntimeError(invalid_private_key_message)
+    return private_key
+
+
+JWT_PRIVATE_KEY = load_jwt_private_key(os.getenv("JWT_PRIVATE_KEY"))
+JWT_PUBLIC_KEY: Ed25519PublicKey = JWT_PRIVATE_KEY.public_key()
+JWT_ALGORITHM = "EdDSA"
 ACCESS_TOKEN_COOKIE_NAME = "access_token"  # noqa: S105 — cookie name, not a credential
 ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24 * 7  # 7 days
 
@@ -76,17 +102,19 @@ def create_access_token(user_id: int, expires_minutes: int = ACCESS_TOKEN_EXPIRE
         "iat": now,
         "exp": now + timedelta(minutes=expires_minutes),
     }
-    return jwt.encode(payload, JWT_SECRET_KEY, algorithm=JWT_ALGORITHM)
+    return jwt.encode(payload, JWT_PRIVATE_KEY, algorithm=JWT_ALGORITHM)
 
 
 def decode_access_token(token: str) -> int:
     """Decode and validate a JWT, returning the user id.
 
     Raises `HTTPException(401)` on any invalid, tampered, or expired token —
-    callers never need to distinguish the failure reason.
+    callers never need to distinguish the failure reason. Only `EdDSA` is
+    accepted, so HS256 tokens (including those issued before the switch to
+    asymmetric signing) and unsigned tokens are rejected.
     """
     try:
-        payload = jwt.decode(token, JWT_SECRET_KEY, algorithms=[JWT_ALGORITHM])
+        payload = jwt.decode(token, JWT_PUBLIC_KEY, algorithms=[JWT_ALGORITHM])
     except jwt.PyJWTError as exc:
         raise _unauthorized("Invalid or expired session") from exc
     try:
