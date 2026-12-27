@@ -251,6 +251,25 @@ class TestGenerateJwtKeyPairScript:
 
     def test_each_run_prints_a_different_key_pair(self):
         script_path = str(REPOSITORY_ROOT / "scripts" / "generate_jwt_key_pair.py")
-        first_output = subprocess.run([sys.executable, script_path], capture_output=True, text=True, check=True).stdout  # noqa: S603
-        second_output = subprocess.run([sys.executable, script_path], capture_output=True, text=True, check=True).stdout  # noqa: S603
+        script_command = [sys.executable, script_path]
+        first_output = subprocess.run(script_command, capture_output=True, text=True, check=True, timeout=60).stdout  # noqa: S603
+        second_output = subprocess.run(script_command, capture_output=True, text=True, check=True, timeout=60).stdout  # noqa: S603
         assert first_output != second_output
+
+
+def test_a_private_key_of_an_algorithm_the_library_cannot_load_is_reported_with_the_documented_message(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from cryptography.exceptions import UnsupportedAlgorithm
+
+    from app.auth import security
+
+    def refuse_the_key_algorithm(private_key_pem: bytes, password: bytes | None) -> object:
+        raise UnsupportedAlgorithm("this key algorithm is not supported")
+
+    monkeypatch.setattr(security.serialization, "load_pem_private_key", refuse_the_key_algorithm)
+
+    with pytest.raises(RuntimeError, match="JWT_PRIVATE_KEY is not a valid Ed25519 private key") as raised:
+        security.load_jwt_private_key("-----BEGIN PRIVATE KEY-----\nSECRETMARKER\n-----END PRIVATE KEY-----\n")
+
+    assert "SECRETMARKER" not in str(raised.value)

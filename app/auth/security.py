@@ -19,6 +19,7 @@ import secrets
 from datetime import UTC, datetime, timedelta
 
 import jwt
+from cryptography.exceptions import UnsupportedAlgorithm
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 from fastapi import Cookie, Depends, HTTPException, status
@@ -47,7 +48,7 @@ def load_jwt_private_key(private_key_pem: str | None) -> Ed25519PrivateKey:
     invalid_private_key_message = "JWT_PRIVATE_KEY is not a valid Ed25519 private key in PEM (PKCS8) format"
     try:
         private_key = serialization.load_pem_private_key(private_key_pem.encode(), password=None)
-    except (ValueError, TypeError, UnicodeEncodeError):
+    except (ValueError, TypeError, UnicodeEncodeError, UnsupportedAlgorithm):
         raise RuntimeError(invalid_private_key_message) from None
     if not isinstance(private_key, Ed25519PrivateKey):
         raise RuntimeError(invalid_private_key_message)
