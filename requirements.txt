@@ -12,7 +12,9 @@ scipy>=1.13
 psycopg2-binary==2.9.12
 
 # Auth
-PyJWT>=2.10.1
+PyJWT[crypto]>=2.10.1
+# Ed25519 keys for EdDSA session tokens (also pulled in by PyJWT[crypto]; pinned explicitly)
+cryptography>=44.0.0
 passlib[bcrypt]>=1.7.4
 # passlib 1.7.4 predates bcrypt 4.1's __about__ removal — pin below 4.1 until passlib releases a fix
 bcrypt>=4.0.1,<4.1

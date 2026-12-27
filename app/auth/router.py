@@ -3,7 +3,7 @@
 Session state lives only in the `access_token` httpOnly cookie (see
 `app/auth/security.py` for the JWT and cookie-lifetime contract). This
 router owns cookie issuance/clearing and delegates all crypto to
-`security.py` — it never touches JWT secrets or password hashes directly.
+`security.py` — it never touches JWT signing keys or password hashes directly.
 """
 
 import logging
@@ -40,8 +40,8 @@ DEFAULT_CARTERA_NOMBRE = "Mi Cartera Principal"
 def _cookie_secure() -> bool:
     """Cookies are Secure everywhere except local dev over plain http.
 
-    Reuses the same `ENV` convention as the JWT secret fail-fast check in
-    `app/auth/security.py`: only `ENV=local` gets the relaxed setting.
+    Uses `IS_LOCAL_ENV` from `app/auth/security.py`: only an explicit
+    `ENV=local` gets the relaxed setting; an unset `ENV` keeps cookies Secure.
     """
     return not IS_LOCAL_ENV
 
