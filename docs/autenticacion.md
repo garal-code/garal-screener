@@ -13,6 +13,8 @@ La sesión vive en la cookie `access_token` (httpOnly, `SameSite=Lax`, `Secure` 
 | Variable | Obligatoria | Valor |
 |---|---|---|
 | `JWT_PRIVATE_KEY` | Sí, en todos los entornos (también en local) | Clave privada Ed25519 en PEM (PKCS8), multilínea: `-----BEGIN PRIVATE KEY-----` ... `-----END PRIVATE KEY-----` |
+| `API_KEYS_ENCRYPTION_KEY` | Sí, en todos los entornos (también en local) | Clave Fernet que cifra las claves de API de los usuarios. Ver [claves-api.md](claves-api.md). |
+| `INTERNAL_SERVICE_SECRET` | Sí, en todos los entornos (también en local) | Secreto compartido con garal-analyst para la ruta interna de claves de API. Ver [claves-api.md](claves-api.md). |
 | `ENV` | No | Solo `local` (exacto, en minúsculas) activa lo propio de desarrollo: cookie sin `Secure` (http) y el enlace de restablecimiento de contraseña en el log. Sin `ENV`, o con cualquier otro valor, se trata como entorno desplegado. |
 
 No hay clave por defecto: si `JWT_PRIVATE_KEY` falta, está vacía o no es una clave privada Ed25519 en PEM, la aplicación no arranca y lanza un `RuntimeError` que lo dice (el mensaje nunca incluye el valor).
@@ -26,7 +28,13 @@ ENV=local
 JWT_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----
 ...
 -----END PRIVATE KEY-----"
+API_KEYS_ENCRYPTION_KEY=...
+INTERNAL_SERVICE_SECRET=...
 ```
+
+## Token de sesión reenviado por garal-analyst
+
+Las rutas internas (`/api/v1/internal/...`) no leen la cookie: reciben el mismo token como `Authorization: Bearer <token>` (`get_current_user_from_bearer_token`), lo verifican igual que la cookie y además exigen `X-Internal-Service-Secret`. Detalle en [claves-api.md](claves-api.md).
 
 ## Generar un par de claves
 

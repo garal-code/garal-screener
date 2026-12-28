@@ -4,9 +4,11 @@ Usa SQLite en memoria para aislar completamente cada test.
 """
 
 import os
+import secrets
 from unittest.mock import patch
 
 import pytest
+from cryptography.fernet import Fernet
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 
@@ -20,6 +22,12 @@ os.environ["JWT_PRIVATE_KEY"] = TESTING_JWT_PRIVATE_KEY.private_bytes(
     encryption_algorithm=serialization.NoEncryption(),
 ).decode()
 os.environ["ENV"] = "local"
+# Same for the user API keys: a Fernet master key and the analyst service secret,
+# both generated at runtime.
+TESTING_API_KEYS_ENCRYPTION_KEY = Fernet.generate_key().decode()
+os.environ["API_KEYS_ENCRYPTION_KEY"] = TESTING_API_KEYS_ENCRYPTION_KEY
+TESTING_INTERNAL_SERVICE_SECRET = secrets.token_urlsafe(32)
+os.environ["INTERNAL_SERVICE_SECRET"] = TESTING_INTERNAL_SERVICE_SECRET
 
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import create_engine  # noqa: E402
@@ -34,6 +42,18 @@ from main import app  # noqa: E402
 def testing_jwt_public_key() -> Ed25519PublicKey:
     """Public half of the key the app signs session tokens with during the tests."""
     return TESTING_JWT_PRIVATE_KEY.public_key()
+
+
+@pytest.fixture
+def testing_api_keys_encryption_key() -> str:
+    """Fernet master key the app encrypts user API keys with during the tests."""
+    return TESTING_API_KEYS_ENCRYPTION_KEY
+
+
+@pytest.fixture
+def testing_internal_service_secret() -> str:
+    """Secret shared with garal-analyst (`X-Internal-Service-Secret`) during the tests."""
+    return TESTING_INTERNAL_SERVICE_SECRET
 
 
 # SQLite en memoria con URI compartida para que todas las conexiones

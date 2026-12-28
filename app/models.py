@@ -3,6 +3,7 @@ from datetime import date, datetime
 from sqlalchemy import (
     JSON,
     Boolean,
+    CheckConstraint,
     Date,
     DateTime,
     Float,
@@ -18,6 +19,8 @@ Base = declarative_base()
 
 TIPOS_MOVIMIENTO = {"compra", "venta"}
 TIPOS_INSTRUMENTO = {"accion", "etf", "fondo", "otro"}
+# Providers a user can store an API key for (same values as schemas.ApiKeyProvider)
+API_KEY_PROVIDERS = ("anthropic", "openai")
 
 
 class User(Base):
@@ -37,6 +40,7 @@ class User(Base):
     plantillas_importacion: Mapped[list["PlantillaImportacion"]] = relationship(
         "PlantillaImportacion", back_populates="user", cascade="all, delete-orphan"
     )
+    api_keys: Mapped[list["UserApiKey"]] = relationship("UserApiKey", back_populates="user", cascade="all, delete-orphan")
 
 
 class PasswordResetToken(Base):
@@ -126,3 +130,27 @@ class PlantillaImportacion(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, onupdate=datetime.now)
 
     user: Mapped["User"] = relationship("User", back_populates="plantillas_importacion")
+
+
+class UserApiKey(Base):
+    """API key of one user for one provider, stored only Fernet-encrypted (see app/services/user_api_key_encryption.py)."""
+
+    __tablename__ = "user_api_keys"
+    __table_args__ = (
+        UniqueConstraint("user_id", "provider", name="uq_user_api_keys_user_provider"),
+        CheckConstraint(
+            "provider IN (" + ", ".join(f"'{provider}'" for provider in API_KEY_PROVIDERS) + ")",
+            name="ck_user_api_keys_provider",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    provider: Mapped[str] = mapped_column(String)  # anthropic | openai
+    encrypted_api_key: Mapped[str] = mapped_column(Text)
+    # Shown to the user so they can tell which key is set; never the key itself
+    last_four_characters: Mapped[str] = mapped_column(String(4))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, onupdate=datetime.now)
+
+    user: Mapped["User"] = relationship("User", back_populates="api_keys")
