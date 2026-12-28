@@ -43,6 +43,47 @@ class ResetPasswordRequest(BaseModel):
     new_password: str = Field(min_length=8, max_length=72)
 
 
+# -- User API keys ----------------------------------------------------------------
+
+# Same values as models.API_KEY_PROVIDERS
+ApiKeyProvider = Literal["anthropic", "openai"]
+
+# At least 8 characters so the last 4 shown to the user are never most of the key
+USER_API_KEY_MINIMUM_LENGTH = 8
+USER_API_KEY_MAXIMUM_LENGTH = 1000
+
+
+class UserApiKeyIn(BaseModel):
+    # The key never appears in the repr nor in the text of a ValidationError; the 422
+    # response of these routes also drops it (main.hide_submitted_values_in_validation_errors).
+    model_config = ConfigDict(hide_input_in_errors=True)
+
+    api_key: Annotated[
+        str,
+        StringConstraints(
+            strip_whitespace=True,
+            min_length=USER_API_KEY_MINIMUM_LENGTH,
+            max_length=USER_API_KEY_MAXIMUM_LENGTH,
+        ),
+        Field(repr=False),
+    ]
+
+
+class UserApiKeyOut(BaseModel):
+    """What the frontend may know about one key: whether it is set and its last 4 characters."""
+
+    provider: ApiKeyProvider
+    is_configured: bool
+    last_four_characters: str | None
+
+
+class InternalUserApiKeysOut(BaseModel):
+    """Plaintext keys of one user, only for garal-analyst (internal route)."""
+
+    anthropic_api_key: str | None = Field(repr=False)
+    openai_api_key: str | None = Field(repr=False)
+
+
 # -- Cartera ------------------------------------------------------------------
 
 

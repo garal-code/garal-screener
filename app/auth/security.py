@@ -22,7 +22,7 @@ import jwt
 from cryptography.exceptions import UnsupportedAlgorithm
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
-from fastapi import Cookie, Depends, HTTPException, status
+from fastapi import Cookie, Depends, Header, HTTPException, status
 from passlib.context import CryptContext
 from passlib.exc import UnknownHashError
 from sqlalchemy.orm import Session
@@ -124,18 +124,46 @@ def decode_access_token(token: str) -> int:
         raise _unauthorized("Invalid or expired session") from exc
 
 
+def _find_user_for_session_token(session_token: str | None, db: Session) -> models.User:
+    """Verify a session token and load its user; 401 when missing, invalid or for a deleted user."""
+    if session_token is None:
+        raise _unauthorized("Not authenticated")
+    user_id = decode_access_token(session_token)
+    user = db.query(models.User).filter(models.User.id == user_id).first()
+    if user is None:
+        raise _unauthorized("Not authenticated")
+    return user
+
+
 def get_current_user(
     access_token: str | None = Cookie(default=None),
     db: Session = Depends(get_db),
 ) -> models.User:
     """Resolve the authenticated user from the `access_token` session cookie."""
-    if access_token is None:
-        raise _unauthorized("Not authenticated")
-    user_id = decode_access_token(access_token)
-    user = db.query(models.User).filter(models.User.id == user_id).first()
-    if user is None:
-        raise _unauthorized("Not authenticated")
-    return user
+    return _find_user_for_session_token(access_token, db)
+
+
+def _parse_bearer_token(authorization: str | None) -> str | None:
+    """Return the token of an `Authorization: Bearer <token>` header, or None when absent or another scheme."""
+    if authorization is None:
+        return None
+    scheme, _, token = authorization.partition(" ")
+    if scheme.lower() != "bearer" or not token.strip():
+        return None
+    return token.strip()
+
+
+def get_current_user_from_bearer_token(
+    authorization: str | None = Header(default=None),
+    db: Session = Depends(get_db),
+) -> models.User:
+    """Resolve the user from a session token forwarded as `Authorization: Bearer <token>`.
+
+    Used by the internal routes that garal-analyst calls on behalf of a user. The
+    token is verified exactly like the session cookie; the cookie itself is ignored,
+    so these routes can never be called with the cookie alone.
+    """
+    return _find_user_for_session_token(_parse_bearer_token(authorization), db)
 
 
 def get_owned_cartera(
