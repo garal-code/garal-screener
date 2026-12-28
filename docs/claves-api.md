@@ -86,3 +86,5 @@ Genera valores distintos para cada entorno (local, develop, producción) y **no 
 
 1. Poner `API_KEYS_ENCRYPTION_KEY` e `INTERNAL_SERVICE_SECRET` en el servicio del screener en Railway (y el mismo `INTERNAL_SERVICE_SECRET` en garal-analyst) antes de desplegar; sin ellas el servicio no arranca. Añadirlas también a los `.env` locales.
 2. Al arrancar, `alembic upgrade head` crea la tabla `user_api_keys` (revisión `e6a851c6d406`, solo añade una tabla; `alembic downgrade b7e4c2a91d05` la quita).
+3. Desplegar primero el screener y después garal-analyst: analyst pide las claves a la ruta interna en cada generación y, si todavía no existe, responde `503` (y registra que falta la ruta interna).
+4. Quitar `ANTHROPIC_API_KEY` del servicio de garal-analyst solo cuando T5 funcione en producción: volver a una versión de analyst anterior a T5 la necesita de nuevo.
