@@ -22,6 +22,9 @@ def load_internal_service_secret(internal_service_secret: str | None) -> str:
             "INTERNAL_SERVICE_SECRET must be set to the secret shared with garal-analyst; "
             'generate one with `python -c "import secrets; print(secrets.token_urlsafe(32))"`'
         )
+    if internal_service_secret.strip() != internal_service_secret:
+        # Usually a pasted line break: analyst would send the secret without it and every call would get 403.
+        raise RuntimeError("INTERNAL_SERVICE_SECRET must not start or end with whitespace (spaces, tabs or line breaks)")
     return internal_service_secret
 
 

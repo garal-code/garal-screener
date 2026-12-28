@@ -1,7 +1,6 @@
 import os
 from contextlib import asynccontextmanager
 
-from dotenv import load_dotenv
 from fastapi import FastAPI, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exception_handlers import request_validation_exception_handler
@@ -20,7 +19,7 @@ from app.routers.user_api_keys import INTERNAL_USER_API_KEYS_PATH, USER_API_KEYS
 from app.routers.user_api_keys import internal_router as internal_user_api_keys_router
 from app.routers.user_api_keys import router as user_api_keys_router
 
-load_dotenv()  # carga .env en local; en Railway las vars vienen del entorno directamente
+# The local dotenv file is loaded by `app/__init__.py`, before any app module reads its variables.
 
 
 def _allowed_origins() -> list[str]:

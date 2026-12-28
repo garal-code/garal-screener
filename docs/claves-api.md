@@ -20,7 +20,7 @@ Una fila por usuario y proveedor (`UNIQUE uq_user_api_keys_user_provider`): guar
 
 Fernet (paquete `cryptography`): cifrado simétrico autenticado (AES-128-CBC más HMAC-SHA256). Sin la clave maestra no se puede leer ni modificar un valor guardado sin que se note. La clave maestra es la variable `API_KEYS_ENCRYPTION_KEY`.
 
-Si una clave guardada ya no se descifra (se cambió la clave maestra o se alteró el valor), la ruta interna responde `500` con «No se pudo descifrar la clave de API guardada», sin el valor. Cambiar `API_KEYS_ENCRYPTION_KEY` deja ilegibles todas las claves de ese entorno: cada usuario tiene que volver a ponerlas.
+Si una clave guardada ya no se descifra (se cambió la clave maestra o se alteró el valor), la ruta interna responde `500` con «No se pudo descifrar la clave de API guardada», sin el valor, y escribe en el log un aviso con el `user_id` y el proveedor de esa fila (nunca la clave ni el valor cifrado). Cambiar `API_KEYS_ENCRYPTION_KEY` deja ilegibles todas las claves de ese entorno: cada usuario tiene que volver a ponerlas.
 
 ## Rutas del frontend (cookie de sesión, solo las claves propias)
 
@@ -56,7 +56,9 @@ Responde `200` con las claves en claro del usuario del token (solo de ese usuari
 | `API_KEYS_ENCRYPTION_KEY` | Sí, en todos los entornos (también en local) | Clave Fernet: 32 bytes aleatorios en base64 url-safe (44 caracteres) |
 | `INTERNAL_SERVICE_SECRET` | Sí, en todos los entornos (también en local) | Secreto aleatorio compartido con garal-analyst (su variable del mismo nombre) |
 
-No hay valores por defecto: si `API_KEYS_ENCRYPTION_KEY` falta, está vacía o no es una clave Fernet válida, o si `INTERNAL_SERVICE_SECRET` falta o está vacía, la aplicación no arranca y lanza un `RuntimeError` que lo dice (el mensaje nunca incluye el valor). Los tests generan las dos al arrancar (`tests/conftest.py`).
+No hay valores por defecto: si `API_KEYS_ENCRYPTION_KEY` falta, está vacía o no es una clave Fernet válida, o si `INTERNAL_SERVICE_SECRET` falta, está vacía o empieza o acaba con espacios, tabuladores o saltos de línea (casi siempre un salto de línea pegado sin querer), la aplicación no arranca y lanza un `RuntimeError` que lo dice (el mensaje nunca incluye el valor). Los tests generan las dos al arrancar (`tests/conftest.py`).
+
+En local se leen del `.env`: `app/__init__.py` lo carga antes de importar cualquier módulo de la aplicación, porque estos módulos leen sus variables al importarse. Las variables que ya están en el entorno tienen prioridad (en Railway no hay `.env`).
 
 ## Generar los valores
 

@@ -9,6 +9,7 @@ A key never goes in a URL, a log line or a validation error (see
 `main.hide_submitted_values_in_validation_errors`).
 """
 
+import logging
 from typing import get_args
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
@@ -23,6 +24,8 @@ from app.services.user_api_key_encryption import UserApiKeyDecryptionError, decr
 
 USER_API_KEYS_PATH = "/users/me/api-keys"
 INTERNAL_USER_API_KEYS_PATH = "/internal/users/me/api-keys"
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix=USER_API_KEYS_PATH, tags=["Claves de API"])
 # The service secret is a router dependency so it is checked before the user token.
@@ -114,6 +117,12 @@ def _decrypt_stored_user_api_key(user_api_key: models.UserApiKey | None) -> str 
     try:
         return decrypt_user_api_key(user_api_key.encrypted_api_key)
     except UserApiKeyDecryptionError:
+        # Names the row only: never the key nor its ciphertext.
+        logger.warning(
+            "Stored API key of user_id=%s provider=%s does not decrypt with API_KEYS_ENCRYPTION_KEY",
+            user_api_key.user_id,
+            user_api_key.provider,
+        )
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=API_KEY_NOT_DECRYPTABLE) from None
 
 

@@ -8,14 +8,21 @@ internal route that needs both the user's session token as a Bearer token and th
 
 import logging
 import os
+import re
 import sqlite3
 import subprocess
 import sys
 from pathlib import Path
+from typing import get_args
+from unittest.mock import patch
 
 import pytest
 from cryptography.fernet import Fernet
 from sqlalchemy import text
+
+from app.models import API_KEY_PROVIDERS, UserApiKey
+from app.routers import user_api_keys as user_api_keys_router_module
+from app.schemas import ApiKeyProvider
 
 REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
 USER_API_KEYS_URL = "/api/v1/users/me/api-keys"
@@ -253,6 +260,94 @@ class TestUserApiKeyStorage:
         assert response.json() == {"detail": "No se pudo descifrar la clave de API guardada"}
         assert foreign_ciphertext not in response.text
 
+    def test_a_key_that_no_longer_decrypts_logs_a_warning_with_user_and_provider_only(
+        self, auth_client, db_session, testing_internal_service_secret, caplog
+    ):
+        _set_api_key(auth_client, "openai", OPENAI_API_KEY)
+        user_id = auth_client.get("/api/v1/auth/me").json()["id"]
+        foreign_ciphertext = Fernet(Fernet.generate_key()).encrypt(OPENAI_API_KEY.encode()).decode()
+        db_session.execute(text("UPDATE user_api_keys SET encrypted_api_key = :ciphertext"), {"ciphertext": foreign_ciphertext})
+        db_session.commit()
+        caplog.set_level(logging.WARNING, logger="app.routers.user_api_keys")
+
+        response = _request_internal_api_keys(
+            auth_client, auth_client.cookies.get("access_token"), testing_internal_service_secret
+        )
+
+        assert response.status_code == 500
+        decryption_warnings = [record for record in caplog.records if record.name == "app.routers.user_api_keys"]
+        assert len(decryption_warnings) == 1
+        assert decryption_warnings[0].levelno == logging.WARNING
+        assert decryption_warnings[0].getMessage() == (
+            f"Stored API key of user_id={user_id} provider=openai does not decrypt with API_KEYS_ENCRYPTION_KEY"
+        )
+        assert foreign_ciphertext not in caplog.text
+        assert OPENAI_API_KEY not in caplog.text
+
+
+# ── Concurrent inserts of the same (user, provider) ──────────────────────────
+
+
+def _find_nothing_on_first_calls(number_of_calls_finding_nothing: int):
+    """Stand-in for the stored-key lookup that misses an existing row, like a request racing another one."""
+    real_find = user_api_keys_router_module._find_user_api_keys_by_provider
+    calls_so_far = []
+
+    def find_user_api_keys_by_provider(db, user_id):
+        calls_so_far.append(user_id)
+        if len(calls_so_far) <= number_of_calls_finding_nothing:
+            return {}
+        return real_find(db, user_id)
+
+    return find_user_api_keys_by_provider
+
+
+class TestConcurrentSetUserApiKey:
+    def test_an_insert_that_loses_the_race_ends_as_a_replacement(self, auth_client, db_session):
+        _set_api_key(auth_client, "anthropic", ANTHROPIC_API_KEY)
+
+        with patch.object(
+            user_api_keys_router_module, "_find_user_api_keys_by_provider", side_effect=_find_nothing_on_first_calls(1)
+        ):
+            response = _set_api_key(auth_client, "anthropic", REPLACEMENT_ANTHROPIC_API_KEY)
+
+        assert response.status_code == 200
+        assert response.json() == {"provider": "anthropic", "is_configured": True, "last_four_characters": "WXYZ"}
+        assert db_session.query(UserApiKey).filter(UserApiKey.provider == "anthropic").count() == 1
+        assert auth_client.get(USER_API_KEYS_URL).json()[0]["last_four_characters"] == "WXYZ"
+
+    def test_two_lost_races_answer_409_and_keep_the_stored_key(self, auth_client, db_session):
+        _set_api_key(auth_client, "anthropic", ANTHROPIC_API_KEY)
+
+        with patch.object(
+            user_api_keys_router_module, "_find_user_api_keys_by_provider", side_effect=_find_nothing_on_first_calls(2)
+        ):
+            response = _set_api_key(auth_client, "anthropic", REPLACEMENT_ANTHROPIC_API_KEY)
+
+        assert response.status_code == 409
+        assert response.json() == {"detail": "No se pudo guardar la clave de API, inténtalo de nuevo"}
+        assert REPLACEMENT_ANTHROPIC_API_KEY not in response.text
+        assert db_session.query(UserApiKey).filter(UserApiKey.provider == "anthropic").count() == 1
+        assert auth_client.get(USER_API_KEYS_URL).json()[0]["last_four_characters"] == "ABCD"
+
+
+# ── One list of providers everywhere ─────────────────────────────────────────
+
+USER_API_KEYS_MIGRATION_PATH = REPOSITORY_ROOT / "alembic" / "versions" / "e6a851c6d406_add_user_api_keys.py"
+PROVIDER_CHECK_PATTERN = re.compile(r"provider IN \(([^)]*)\)")
+
+
+class TestApiKeyProvidersAgree:
+    def test_schema_providers_match_model_providers(self):
+        assert set(get_args(ApiKeyProvider)) == set(API_KEY_PROVIDERS)
+
+    def test_migration_check_lists_the_model_providers(self):
+        provider_check_match = PROVIDER_CHECK_PATTERN.search(USER_API_KEYS_MIGRATION_PATH.read_text())
+
+        assert provider_check_match is not None
+        migration_providers = {quoted_provider.strip().strip("'") for quoted_provider in provider_check_match.group(1).split(",")}
+        assert migration_providers == set(API_KEY_PROVIDERS)
+
 
 # ── Internal route for garal-analyst ─────────────────────────────────────────
 
@@ -474,7 +569,24 @@ class TestStartupRequiresApiKeysEncryptionKey:
         assert result.returncode == 0, result.stderr
 
 
+SURROUNDING_WHITESPACE_INTERNAL_SERVICE_SECRET_MESSAGE = (
+    "RuntimeError: INTERNAL_SERVICE_SECRET must not start or end with whitespace (spaces, tabs or line breaks)"
+)
+
+
 class TestStartupRequiresInternalServiceSecret:
+    @pytest.mark.parametrize(
+        "secret_with_whitespace",
+        [" leading-space-secret-value", "trailing-newline-secret-value\n", "\ttab-secret-value\t"],
+        ids=["leading-space", "trailing-newline", "tabs"],
+    )
+    def test_startup_fails_with_surrounding_whitespace_without_echoing_it(self, secret_with_whitespace):
+        result = _import_main_with_environment({"INTERNAL_SERVICE_SECRET": secret_with_whitespace, "ENV": "production"})
+
+        assert result.returncode != 0
+        assert SURROUNDING_WHITESPACE_INTERNAL_SERVICE_SECRET_MESSAGE in result.stderr
+        assert secret_with_whitespace.strip() not in result.stderr
+
     @pytest.mark.parametrize("environment_name", ["local", "production", None])
     @pytest.mark.parametrize("missing_value", [None, "", "   "], ids=["unset", "empty", "blank"])
     def test_startup_fails_without_the_internal_service_secret_in_every_environment(self, environment_name, missing_value):
